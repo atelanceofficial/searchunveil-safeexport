@@ -1,19 +1,37 @@
 # SearchUnveil SafeExport
 
-A small, dependency-free TypeScript library for formatting CSV exports, extracted from SearchUnveil by Atelance.
+**Turn application data into structured, spreadsheet-ready CSV exports.**
+
+SearchUnveil SafeExport is a free, open-source software library developed by Atelance. It helps developers turn data already available in their applications into CSV-formatted output that can be saved, shared and opened in spreadsheet applications such as Microsoft Excel, Apple Numbers and Google Sheets.
+
+Originally built for SearchUnveil's own reporting needs, SafeExport makes its CSV formatting functionality available as a standalone library for other projects.
+
+## Why SafeExport exists
+
+Exporting data is not simply a matter of joining values with commas. A customer name may contain a comma, a note may contain quotation marks or line breaks, and text copied from an external source may begin with a character that a spreadsheet interprets as a formula. Incorrect formatting can split a value across columns, disrupt rows or introduce unintended formula interpretation.
+
+SafeExport handles common CSV formatting requirements in one reusable component, so developers do not need to write the same formatting logic for every project.
+
+## Who is it for?
+
+SafeExport is intended for developers building reporting tools, analytics dashboards, business applications and other software that lets people export tabular data. It can be used to prepare reports, lists, statistics or other structured information that an application already holds.
+
+It runs in Node.js and modern browser environments, without runtime dependencies, a separate server or an external API. The formatter itself makes no network requests. It is a library to integrate into software, not a hosted service, spreadsheet editor or standalone application.
 
 ## Features
 
-- Comma, semicolon and tab delimiters; CRLF line endings.
-- Escaping of delimiters, quotes, newlines and surrounding whitespace.
-- Optional UTF-8 byte-order mark (enabled by default).
-- Text cells beginning with recognized spreadsheet formula triggers are prefixed with an apostrophe; numeric cells are kept numeric.
+- **Consistent CSV formatting.** Properly escapes delimiters, quotation marks, line breaks and surrounding whitespace to preserve the intended row and column structure.
+- **Flexible output.** Supports comma, semicolon and tab separators, with CRLF line endings.
+- **International text.** Includes an optional UTF-8 byte-order mark, enabled by default, to help spreadsheet applications recognize the encoding when the output is saved as UTF-8.
+- **Basic formula-injection mitigation.** Prefixes text cells beginning with recognized formula-trigger characters with an apostrophe, while preserving finite numeric values as numbers in the formatted output. This reduces certain risks but does not guarantee protection in every spreadsheet application.
+- **Simple integration.** Accepts rows of text, numbers and empty values, and returns CSV text ready for the application to save or offer as a download.
+- **Open source.** Available under Apache License 2.0 for personal and commercial software projects.
 
 ## Use
 
 ### What does SafeExport do?
 
-SafeExport takes information arranged in rows and columns and turns it into a CSV file that you can save and open in Excel, Numbers, Google Sheets, or another spreadsheet application. A CSV is a plain-text file used to store and share tables.
+A CSV is a plain-text file used to store and share tables. SafeExport prepares the contents of that file from information arranged in rows and columns. Your application can then save the result as a CSV file.
 
 For example, imagine you have the following information:
 

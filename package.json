@@ -1,0 +1,11 @@
+{
+  "name": "searchunveil-safeexport",
+  "version": "0.1.0",
+  "description": "Dependency-free CSV formatting with formula-prefix mitigation, from SearchUnveil by Atelance.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "exports": {".": {"types": "./dist/format.d.ts", "import": "./dist/format.js"}},
+  "scripts": {"build": "tsc -p tsconfig.json", "test": "npm run build && node --test test/*.test.mjs"},
+  "devDependencies": {"typescript": "5.8.3"}
+}

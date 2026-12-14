@@ -11,27 +11,78 @@ A small, dependency-free TypeScript library for formatting CSV exports, extracte
 
 ## Use
 
-SafeExport turns rows of data into a CSV string. You can save that string as a file in Node.js or download it in a browser.
+### What does SafeExport do?
 
-### 1. Set up the library
+SafeExport takes information arranged in rows and columns and turns it into a CSV file that you can save and open in Excel, Numbers, Google Sheets, or another spreadsheet application. A CSV is a plain-text file used to store and share tables.
 
-Install [Node.js](https://nodejs.org/) (22 or later recommended), then run:
+For example, imagine you have the following information:
+
+| Page | Clicks |
+| --- | ---: |
+| /home | 1250 |
+| /products | 840 |
+
+SafeExport prepares this information in CSV format. It also handles special characters and includes a basic safeguard for text that could be interpreted as spreadsheet formulas.
+
+### Try it yourself — no programming experience required
+
+You do not need to write your own code for this example. You only need a computer, an internet connection for setup, and the ability to copy and paste the commands below.
+
+**Step 1 — Install Node.js**
+
+Visit [nodejs.org](https://nodejs.org/en/download/), download the recommended LTS version for your computer, and follow the installation instructions. Node.js is the software that lets your computer run this library. Use version 22 or later.
+
+**Step 2 — Download SafeExport**
+
+1. On this GitHub page, select the green **Code** button, then **Download ZIP**.
+2. Open the downloaded ZIP file and extract its contents.
+3. Open the extracted `searchunveil-safeexport-main` folder. You should see a file named `package.json` inside it.
+
+**Step 3 — Open a command window in that folder**
+
+- **Windows:** Open the folder in File Explorer, click the address bar at the top, type `cmd`, and press Enter.
+- **Mac:** Open Terminal, type `cd` followed by a space, drag the extracted folder from Finder into the Terminal window, and press Return.
+- **Linux:** Open the extracted folder in your file manager and choose **Open in Terminal** if available.
+
+A command window (also called a terminal) lets you tell your computer what to do by entering short instructions.
+
+**Step 4 — Prepare the library**
+
+Copy the following line into the command window and press Enter:
 
 ```sh
-git clone https://github.com/atelanceofficial/searchunveil-safeexport.git
-cd searchunveil-safeexport
 npm install
+```
+
+When it finishes, copy the next line and press Enter:
+
+```sh
 npm run build
 ```
 
-The build creates the JavaScript module at `dist/format.js` and its TypeScript declarations. The library is not published to npm; these commands build it from the repository.
+The first command installs the tools needed to prepare SafeExport. The second makes the library ready to use. You only need to repeat these steps when setting up a new copy or updating the project.
 
-### 2. Export a CSV file in Node.js
+**Step 5 — Create your first CSV file**
 
-Create a file named `example.mjs` in the repository root and add the following code:
+Copy the entire line below into the same command window and press Enter. You do not need to understand or change it.
+
+```sh
+node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {formatCsv} from './dist/format.js'; writeFileSync('report.csv',formatCsv([['Page','Clicks'],['/home',1250],['/products',840]]),'utf8');"
+```
+
+**Step 6 — Open your file**
+
+Return to the extracted SafeExport folder. You will find a new file named **report.csv**. Double-click it to open it in your spreadsheet application, or import it into Google Sheets. It contains the example table shown above.
+
+If all the information appears in one column, use your spreadsheet application's import feature and select a comma as the column separator.
+
+SafeExport is currently a software library, not a standalone application with buttons or an online dashboard. This example lets you try it without writing a program.
+
+### For developers
+
+After setup, import the formatter into your Node.js or browser project:
 
 ```js
-import { writeFileSync } from 'node:fs';
 import { formatCsv } from './dist/format.js';
 
 const rows = [
@@ -41,56 +92,16 @@ const rows = [
 ];
 
 const csv = formatCsv(rows);
-writeFileSync('report.csv', csv, 'utf8');
 ```
 
-Run:
+The result is a string. Save it with Node.js file-writing functions, or use a `Blob` and a download link in a browser. The built module can be served as a browser module or included in a bundler. SafeExport is not currently published to npm.
 
-```sh
-node example.mjs
-```
+Each row is an array of cells. Cells can contain text, numbers, or `null`. Add a header row yourself if needed.
 
-A file named `report.csv` is created in your current directory. Open it in a spreadsheet application or a text editor. Its contents are:
-
-```csv
-Page,Clicks
-/home,1250
-/products,840
-```
-
-### 3. Download a CSV in a browser
-
-From a browser module served alongside the built library (or through a bundler):
-
-```js
-import { formatCsv } from './dist/format.js';
-
-const csv = formatCsv([
-  ['Page', 'Clicks'],
-  ['/home', 1250],
-]);
-
-const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-const url = URL.createObjectURL(blob);
-const link = document.createElement('a');
-link.href = url;
-link.download = 'report.csv';
-document.body.append(link);
-link.click();
-link.remove();
-setTimeout(() => URL.revokeObjectURL(url), 1000);
-```
-
-### 4. Customize the output
-
-`formatCsv(rows, options)` returns a string. Each row is an array; each cell can be a string, a number, or `null`. Include a header row yourself if needed.
-
-| Option | Accepted values | Default |
+| Option | What it controls | Default |
 | --- | --- | --- |
-| `delimiter` | Comma (`','`), semicolon (`';'`), tab (`'\t'`) | Comma |
-| `byteOrderMark` | `true` or `false` | `true` |
-
-For example, to create a semicolon-separated CSV without a UTF-8 byte-order mark:
+| `delimiter` | Character separating columns: comma (`','`), semicolon (`';'`), or tab (`'\t'`) | Comma |
+| `byteOrderMark` | Whether to add a UTF-8 marker that helps spreadsheet applications recognize text encoding | `true` |
 
 ```js
 const csv = formatCsv(rows, {
@@ -99,15 +110,9 @@ const csv = formatCsv(rows, {
 });
 ```
 
-Quotes, delimiters and line breaks inside cells are escaped automatically. Null and non-finite numeric values become empty cells. Text cells starting with recognized formula triggers receive an apostrophe; this is a limited mitigation, not a complete security guarantee.
+Special characters are escaped automatically. Null and non-finite numbers become empty cells. Formula-prefix protection has limitations; see the security section below.
 
-### 5. Run the tests
-
-```sh
-npm test
-```
-
-This compiles the library and runs its automated formatter tests.
+To build the library and run its automated tests, enter `npm test` in the project folder.
 
 ## Security limitations
 

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { formatCsv } from '../dist/format.js';
+const plain = {byteOrderMark: false};
+test('default UTF-8 BOM and CRLF', () => assert.equal(formatCsv([['Name', 'Clicks'], ['Türkiye', 123]]), '\uFEFFName,Clicks\r\nTürkiye,123\r\n'));
+test('escapes delimiters and quotes', () => assert.equal(formatCsv([['a,b','a"b']], plain), '"a,b","a""b"\r\n'));
+test('supports optional delimiters', () => { assert.equal(formatCsv([['a;b','x']], {...plain,delimiter:';'}), '"a;b";x\r\n'); assert.equal(formatCsv([['a','b']], {...plain,delimiter:'\t'}), 'a\tb\r\n'); });
+test('escapes newlines and surrounding spaces', () => assert.equal(formatCsv([['a\nb',' x ']],plain), '"a\nb"," x "\r\n'));
+test('guards recognized formula prefixes', () => {for(const c of ['=', '+', '-', '@', '＝', '＋', '－', '＠']) assert.equal(formatCsv([[c+'abc']],plain), "'"+c+'abc\r\n'); assert.equal(formatCsv([['\t=1']],plain), "'\t=1\r\n"); assert.equal(formatCsv([['\r=1']],plain), '"\'\r=1"\r\n');});
+test('keeps finite numbers and empties null/non-finite values', () => assert.equal(formatCsv([[-5,null,NaN,Infinity,0]],plain), '-5,,,,0\r\n'));

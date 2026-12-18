@@ -206,21 +206,24 @@ nav {
   gap: 8px;
 }
 .brand {
+  gap: 9px;
+  white-space: nowrap;
+}
+.brand-name {
+  display: block;
   font-size: 23px;
+  line-height: 1.1;
   font-weight: 735;
   letter-spacing: -1.05px;
-  gap: 9px;
 }
 .author {
-  font-size: 13px;
-  padding-left: 15px;
-  margin-left: 8px;
-  border-left: 1px solid var(--border);
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   color: var(--muted);
-}
-.author strong {
-  font-weight: 600;
-  color: var(--text);
 }
 .local {
   gap: 9px;
@@ -1120,14 +1123,18 @@ input[type='checkbox']:not(#bom) {
     gap: 2px;
   }
   .brand {
-    font-size: 20px;
     gap: 7px;
+  }
+  .brand-name {
+    font-size: 20px;
+  }
+  .author {
+    font-size: 11px;
   }
   .brand img {
     width: 28px;
     height: 32px;
   }
-  .author,
   .divider,
   .local,
   nav .quiet span {

@@ -122,9 +122,13 @@ try {
   await click('#restore');
   await click('#confirm');
   await click('#theme');
+  assert.equal(await text('.author'), 'By Atelance');
   for (const width of [320, 360, 390, 412, 600, 768, 920, 921, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const name = await page.locator('.brand-name').boundingBox();
+    const author = await page.locator('.author').boundingBox();
+    assert.ok(author && author.y >= name.y + name.height && author.x === name.x);
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await click('#motion');

@@ -17,13 +17,20 @@ for (const [, path] of css.matchAll(/url\(\.\/(assets\/[\w.-]+\.woff2)\)/g)) {
 for (const [, path] of html.matchAll(/(?:src|href)="\.\/(assets\/[\w.-]+\.svg)"/g)) {
   html = html.replaceAll('./' + path, await uri(path, 'image/svg+xml'));
 }
+const worker = await build({
+  entryPoints: ['studio/worker.js'],
+  bundle: true,
+  write: false,
+  target: 'es2022',
+  format: 'iife',
+});
 const scripts = await build({
   stdin: { contents: "import './app.js';", resolveDir: process.cwd() + '/studio' },
   bundle: true,
   write: false,
   target: 'es2022',
   format: 'iife',
-  define: { OFFLINE: 'true' },
+  define: { OFFLINE: 'true', WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text) },
 });
 const sprites = await Promise.all(
   ['icons', 'sources', 'mark'].map(async (name) =>
@@ -45,7 +52,7 @@ html = html
   .replace(
     /<meta charset="utf-8"[^>]*>/,
     `<meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">`,
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-${hash}'; worker-src blob:; base-uri 'none'; form-action 'none'">`,
   );
 if (
   !html.includes('Content-Security-Policy') ||

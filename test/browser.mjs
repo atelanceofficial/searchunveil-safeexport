@@ -1,6 +1,7 @@
 import { chromium, webkit } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { testCapacity } from './capacity.mjs';
 
 const browser = process.env.WEBKIT_PATH
   ? await webkit.launch({ executablePath: process.env.WEBKIT_PATH })
@@ -18,7 +19,7 @@ try {
   });
   const url = process.env.STUDIO_URL || 'https://offline.test/';
   if (!process.env.STUDIO_URL) {
-    await page.route('**/*', (route) =>
+    await page.route(/^https?:/, (route) =>
       route.request().url() === url
         ? route.fulfill({ contentType: 'text/html', path: 'dist/SafeExport.html' })
         : route.abort(),
@@ -337,10 +338,11 @@ try {
   await tap('#copy');
   assert.equal(await text('#content pre'), large.data);
   await tap('#confirm');
+  await testCapacity(page);
   assert.deepEqual(errors, []);
   if (!process.env.STUDIO_URL)
     assert.deepEqual(
-      requests.filter((s) => !s.startsWith('data:')),
+      requests.filter((s) => !s.startsWith('data:') && !s.startsWith('blob:')),
       [url],
     );
   console.log('Studio passed browser checks:', url);

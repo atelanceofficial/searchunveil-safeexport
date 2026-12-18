@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatCsv, formatCsvLines, needsFormulaGuard } from '../dist/format.js';
-import { decodeFile, parseTable, MAX_BYTES } from '../studio/import.js';
+import { decodeFile, fileBlocks, parseTable, readBlock } from '../studio/import.js';
 import { project } from '../studio/projection.js';
 
 test('catches invisible prefixes and line breaks without discarding text', () => {
@@ -73,11 +73,44 @@ test('handles Excel pastes, manual delimiter choice and malformed files', () => 
   assert.throws(() => decodeFile(new Uint8Array([0xff])), /UTF-8/);
 });
 
-test('rejects files outside studio limits before displaying a partial result', () => {
-  assert.throws(() => parseTable('a'.repeat(MAX_BYTES + 1)), /5 MB/);
-  assert.throws(() => parseTable(','.repeat(256)), /256/);
-  assert.throws(() => parseTable('a\n'.repeat(50_002)), /50.000/);
-  assert.throws(() => parseTable('a,b,c,d,e,f\n'.repeat(42_000)), /250.000/);
+test('parses input beyond the former byte, row, column and cell limits', () => {
+  const long = 'a'.repeat(6 * 1024 * 1024);
+  assert.equal(parseTable(long)[0][0].length, long.length);
+  assert.equal(parseTable(','.repeat(400))[0].length, 401);
+  assert.equal(parseTable('a,b,c,d,e,f\n'.repeat(60_000)).length, 60_000);
+});
+
+test('UTF-8, CRLF, embedded newlines and escaped quotes survive every small read size', async () => {
+  const text = '\ufeffAd,Not\r\nŞehir 🧭,"a\r\nb""c"\r\n\ufeffa,2\ra,""\n,\n,';
+  const expected = parseTable(text);
+  const file = new Blob([text]);
+  for (let size = 1; size <= file.size; size++) {
+    const restored = [];
+    let cursor = 0;
+    for await (const block of fileBlocks(file, 'auto', { size })) {
+      assert.equal(block.start, cursor);
+      assert.equal(block.first, restored.length);
+      cursor = block.end;
+      const decoded = await readBlock(file, block, block.delimiter, 2);
+      assert.deepEqual(decoded, block.rows);
+      restored.push(...block.rows);
+    }
+    assert.equal(cursor, file.size);
+    assert.deepEqual(restored, expected, 'read size ' + size);
+  }
+});
+
+test('rejects malformed input after an earlier valid block with the original row number', async () => {
+  async function collect(text) {
+    for await (const _ of fileBlocks(new Blob([text]), ',', { size: 4 })) {
+      /* validate through EOF */
+    }
+  }
+  await assert.rejects(collect('a,b\n1,2\n3'), /3\. satırda 1 sütun/);
+  await assert.rejects(collect('a,b\n1,2\n3,"hi'), /3\. satırda kapanmayan/);
+  await assert.rejects(collect('a,b\n1,2\n3,\0'), /İkili/);
+  await assert.rejects(collect('  \r\n \n  '), /Veri bulunamadı/);
+  await assert.rejects(collect(new Uint8Array([97, 44, 98, 10, 255])), /UTF-8/);
 });
 
 test('masking, selection and duplicate removal operate on the same visible columns', () => {

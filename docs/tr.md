@@ -28,9 +28,18 @@ npm run offline
 
 Dosya adının altında **Tablo** ve **CSV** arasında geçiş yapabilirsiniz. Alt çubuktaki **Ayarlar** düğmesi dosya adını, ayırıcıyı, UTF-8 BOM seçeneğini ve CSV önizlemeyi açar. Başlığından aşağı sürükleyerek paneli kapatabilirsiniz. Seçimleriniz korunur. **CSV indir** ve kopyala düğmeleri panel kapalıyken de kullanılabilir.
 
-## Sınırlar
+## Büyük dosyalar
 
-- Girdi en fazla 5 MiB, 50.001 satır (başlık dahil), 256 sütun ve toplam 250.000 hücre olabilir. Satır genişlikleri aynı olmalıdır. Tırnak içindeki satır sonları desteklenir.
-- Dosya içeriği bellekte işlenir. Kaynak dosya değiştirilmez. Sayfayı kapatmadan önce indirin. Panoya veya diske kaydettiğiniz verileri işletim sisteminiz ve diğer uygulamalar yönetir.
+SafeExport dosya boyutuna, satır, sütun veya hücre sayısına sabit bir üst sınır koymaz. Büyük tabloları **Dosya yükle** ile açın. Tarayıcı dosyayı parçalar halinde okur. Dosyayı çalışırken taşımayın veya değiştirmeyin. İşlemi **İptal** ile durdurursanız ya da dosyada hata olursa önceki tablo korunur.
+
+- Geniş tablolarda sütun aralığına dokunarak istediğiniz sütuna gidin. **CSV** görünümünde bölüm numarasına dokunarak bölümler arasında geçiş yapın.
+- **Bölümü seç** yalnızca ekrandaki bölümü seçer. **CSV indir** ve kopyala düğmeleri tüm çıktıyı kapsar.
+- Tarayıcınız destekliyorsa **Diske kaydet…** ile büyük çıktıyı doğrudan dosyaya yazabilirsiniz. Telefonda bu seçenek **Ayarlar** panelindedir. Kaynağı korumak için yeni bir dosya adı seçin.
+- En uzun kayıt, dosya dizini ve düzenlemeler için yeterli bellek gerekir. Tekrarları ayıklamak ek tarama gerektirebilir. Pano ve normal indirme işlemlerinin kapasitesi tarayıcıya, belleğe ve boş alana bağlıdır.
+
+## Dikkat edilecekler
+
+- Her satır aynı sayıda sütun içermelidir. Tırnak içindeki satır sonları desteklenir.
+- Düzenlemeler yalnızca bu oturumda tutulur. Sayfayı kapatmadan önce dosyayı kaydedin. Panoya veya diske kaydettiğiniz verileri işletim sisteminiz ve diğer uygulamalar yönetir.
 - Korumalı metinler bazı uygulamalarda başında görünür bir kesme işaretiyle açılabilir. Formül önlemleri tüm riskleri gidermez. Güvenmediğiniz verileri metin olarak içe aktarın. Excel tarihleri, kimlik numaralarını ve baştaki sıfırları otomatik dönüştürebilir.
 - İşletim sisteminizde hareketi azaltma seçeneğini açtığınızda arayüz animasyonları devre dışı kalır.

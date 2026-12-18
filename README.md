@@ -32,7 +32,15 @@ Open `dist/SafeExport.html`. Alternatively, run `npm start` and visit [the local
 - In the [phone layout](docs/mobile.png), swipe across columns or use the arrow in the table corner. Open **Ayarlar** in the bottom bar to change the filename and export options. Drag the panel down to close it. The download and copy actions stay within reach.
 - The Turkish UI supports light and dark themes. Transitions and brief import and export animations respect the system reduced motion preference.
 
-The Studio accepts rectangular tables up to 5 MiB, 50,001 rows including the header, 256 columns and 250,000 cells in total. Imported fields stay strings, including negative numbers. Automatic delimiter detection is heuristic. Recheck the output before sharing. The source file stays unchanged and edits are lost on reload.
+### Large files
+
+Studio has no fixed input limit on bytes, records, columns or cells. Choose a file for large imports. The browser reads complete CSV records in chunks, keeps a small index of byte ranges and fetches the relevant ranges when you change pages. Edits are stored separately. A worker performs large scans when supported. Cancelling a scan or encountering a malformed record leaves your previous table intact.
+
+Use the column range to jump across wide tables and the section number to navigate a large CSV preview. **Bölümü seç** selects the visible section. **CSV indir** and the clipboard button include all selected data. Where supported, **Diske kaydet…** streams large exports into a file you choose. Use a new file to keep your source intact.
+
+The browser still needs room for the largest individual record, the index and edits. Exact duplicate removal can require extra passes. The clipboard and ordinary downloads depend on the browser's capacity for the complete output. Use direct disk writing when space is tight. Keep the source file available and unchanged while working. Edits are lost on reload.
+
+All records must have the same number of fields. Imported fields stay strings, including negative numbers. Automatic delimiter detection is heuristic. Recheck the output before sharing.
 
 ## Library
 
@@ -149,7 +157,9 @@ await pipeline(formatCsvLines(rows), createWriteStream('report.csv'));
 
 ## Tests
 
-`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright, blocking external requests. It uses Chromium at `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to use another installation or `WEBKIT_PATH` to test with a compatible Playwright WebKit executable. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
+`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright, blocking external requests. It covers large-file import and paste, cancellation, edits, search, multi-section CSV output, wide tables, downloads and simulated clipboard and file-picker actions. It uses Chromium at `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to use another installation or `WEBKIT_PATH` to test with a compatible Playwright WebKit executable. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
+
+`npm run test:large` scans a synthetic 1 GiB source and checks the full output against an independent SHA-256 digest. The test runs with a 96 MiB V8 old-generation limit to catch retained data between reads. It does not require a large fixture on disk.
 
 ## Security limitations
 

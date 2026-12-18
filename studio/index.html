@@ -146,6 +146,16 @@
           <div class="review"></div>
           <button id="changes" hidden></button>
           <div id="csv-view" hidden>
+            <div id="csv-nav" class="window-nav" hidden>
+              <span>İndirme tüm bölümleri içerir.</span>
+              <button id="csv-prev" class="icon" aria-label="Önceki CSV bölümü">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <button id="csv-section" class="quiet" title="Bölüme git" aria-live="polite"></button>
+              <button id="csv-next" class="icon" aria-label="Sonraki CSV bölümü">
+                <i data-icon="chevron-right"></i>
+              </button>
+            </div>
             <pre class="csv-data" tabindex="0" role="region" aria-label="CSV çıktısı"></pre>
             <div class="csv-foot">
               <span>Arama ve sayfalama çıktıyı etkilemez.</span>
@@ -160,6 +170,15 @@
               </button>
               <button id="select-csv" class="quiet">Tümünü seç</button>
             </div>
+          </div>
+          <div id="column-nav" class="window-nav" hidden>
+            <button id="column-prev" class="icon" aria-label="Önceki sütun grubu">
+              <i data-icon="chevron-left"></i>
+            </button>
+            <button id="column-section" class="quiet" title="Sütuna git" aria-live="polite"></button>
+            <button id="column-next" class="icon" aria-label="Sonraki sütun grubu">
+              <i data-icon="chevron-right"></i>
+            </button>
           </div>
           <div id="filters" hidden>
             <input
@@ -234,6 +253,14 @@
             <button class="primary" id="download"><i data-icon="download"></i>CSV indir</button>
             <button id="copy" aria-label="CSV kopyala" title="CSV kopyala"><i data-icon="copy"></i></button>
           </div>
+          <button
+            id="saveDisk"
+            class="quiet"
+            title="Büyük CSV’leri bellekte biriktirmeden doğrudan dosyaya yazın"
+            hidden
+          >
+            <i data-icon="download"></i>Diske kaydet…
+          </button>
           <button id="raw" class="quiet"><i data-icon="code-xml"></i>CSV önizleme</button>
         </section>
       </div>
@@ -248,6 +275,17 @@
       </footer>
     </main>
     <dialog id="sheet" aria-labelledby="settings-title"></dialog>
+    <dialog id="work" aria-labelledby="work-title" aria-describedby="work-detail">
+      <div class="dialog-head">
+        <h2 id="work-title"></h2>
+        <span id="percent"></span>
+      </div>
+      <progress aria-labelledby="work-title" max="100" value="0"></progress>
+      <div class="dialog-actions">
+        <span id="work-detail"></span>
+        <button type="button" id="stop">İptal</button>
+      </div>
+    </dialog>
     <dialog id="modal" aria-labelledby="dialog-title">
       <form id="form" autocomplete="off" spellcheck="false">
         <div class="dialog-head">

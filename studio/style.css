@@ -464,11 +464,26 @@ h2 {
 #stats {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 0.56em;
+  column-gap: 1.55em;
   margin-top: 4px;
   white-space: pre;
   overflow: hidden;
-  max-height: 1.5em;
+  line-height: 1.28;
+  max-height: 2.56em;
+}
+#stats span {
+  position: relative;
+}
+#stats span + span::before {
+  position: absolute;
+  content: '';
+  height: 3px;
+  width: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  left: -0.775em;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 #sample {
   background: var(--soft);
@@ -2418,5 +2433,149 @@ input[type='checkbox']:not(#bom) {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* The preview is a window into the data. Neither the column window nor the
+   CSV section controls change the selected export. */
+.window-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  padding: 2px 16px;
+  background: var(--ash);
+  font-size: 12px;
+  gap: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.window-nav > span {
+  margin-right: auto;
+}
+.window-nav button {
+  font-size: inherit;
+  padding: 0 7px;
+}
+.window-nav button:disabled {
+  opacity: 0.35;
+}
+#content .window-nav {
+  justify-content: space-between;
+  border: 0;
+  border-radius: 8px;
+  padding-inline: 6px;
+}
+#content .window-nav span {
+  margin-right: 0;
+}
+.is-csv #column-nav {
+  display: none;
+}
+#saveDisk {
+  color: var(--muted);
+  margin: 7px 0 -6px;
+  font-size: 13px;
+}
+#sheet #saveDisk {
+  margin-bottom: 0;
+}
+#saveDisk svg {
+  width: 16px;
+}
+#work {
+  padding: 26px;
+  width: min(400px, 100% - 32px);
+}
+#work .dialog-head {
+  margin-right: 0;
+  align-items: baseline;
+}
+#work-title {
+  font-size: 19px;
+}
+#work-detail,
+#percent {
+  font-variant-numeric: tabular-nums;
+}
+#percent {
+  margin-left: 8px;
+  color: var(--mark);
+  font-weight: 600;
+}
+#work-detail {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+#work progress {
+  display: block;
+  width: 100%;
+  appearance: none;
+  background: var(--line);
+  border: none;
+  border-radius: 4px;
+  height: 6px;
+  overflow: hidden;
+}
+#work progress::-webkit-progress-bar {
+  background: var(--line);
+}
+#work progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 4px;
+}
+#work progress::-moz-progress-bar {
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #work progress::-webkit-progress-value {
+    transition: width 0.12s linear;
+  }
+  #work[open] {
+    animation: work-in 0.25s var(--ease);
+  }
+  @keyframes work-in {
+    from {
+      opacity: 0.1;
+      transform: translateY(8px) scale(0.985);
+    }
+  }
+}
+.scroll[aria-busy='true'] tbody {
+  opacity: 0.45;
+}
+@media (max-width: 640px) {
+  #range.wide {
+    flex-shrink: 1;
+    font-size: 11px;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.4;
+  }
+  .pager:has(#range.wide) #pages {
+    display: none;
+  }
+  #csv-nav {
+    padding-inline: 9px;
+    gap: 0;
+  }
+  #csv-nav span {
+    font-size: 11px;
+    line-height: 1.25;
+    max-width: 12em;
+    text-wrap: balance;
+  }
+  #csv-nav button {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 380px) {
+  #csv-nav span {
+    display: none;
+  }
+  .pager:has(#range.wide) {
+    padding-inline: 8px;
   }
 }

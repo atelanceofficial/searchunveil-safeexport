@@ -1,8 +1,10 @@
 import { enableSheetDrag, motionEnabled, signalExport, signalImport } from './scene.js';
-import { formatCsv, formatCsvLines, needsFormulaGuard } from '../dist/format.js';
+import { needsFormulaGuard } from '../dist/format.js';
 import { renderCsv, selectCsv } from './viewer.js';
-import { decodeFile, MAX_BYTES, parseTable } from './import.js';
-import { project } from './projection.js';
+import { decodeFile, READ_SIZE } from './import.js';
+import { compute, exportBlob, writeCsv } from './compute.js';
+import { memorySection, originalCell, readPage, sections, sectionCsv, unsearched } from './table.js';
+import { fileSize, task, working } from './tasks.js';
 import { sample } from './sample.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -89,13 +91,13 @@ function layout() {
     if (sheet.open) sheet.close();
     $('.workspace').append(settings);
     $('#undo').before(modes);
-    $('#raw').before($('#report'), actions);
+    $('#saveDisk').before($('#report'), actions);
   }
 }
 compact.addEventListener('change', layout);
 layout();
 $('#options').onclick = () => {
-  $('#raw').before(actions);
+  $('#saveDisk').before(actions);
   sheet.showModal();
   $('#dismiss').focus({ preventScroll: true });
 };
@@ -150,13 +152,18 @@ function modal(title, children, action = 'Tamam', submit) {
   $('#error').textContent = '';
   $('#confirm').textContent = action;
   $('#cancel').hidden = !submit;
-  $('#form').onsubmit = (event) => {
+  $('#confirm').disabled = false;
+  $('#form').onsubmit = async (event) => {
     event.preventDefault();
+    if (working()) return;
+    $('#confirm').disabled = true;
+    $('#error').hidden = true;
     try {
-      if (submit?.() !== false) dialog.close();
+      if ((await submit?.()) !== false) dialog.close();
     } catch (error) {
-      $('#error').textContent = error.message;
-      $('#error').hidden = false;
+      presentError(error);
+    } finally {
+      $('#confirm').disabled = false;
     }
   };
   if (!dialog.open) dialog.showModal();
@@ -181,7 +188,8 @@ function sizePreview() {
   const foot = parseFloat(style.getPropertyValue('--foot'));
   const height = innerHeight - $('.workspace').offsetTop - $('.dock').offsetHeight - 16;
   preview.style.setProperty('--preview-height', Math.max(300, height) + 'px');
-  const room = height - $('.toolbar').offsetHeight - review.offsetHeight - head - foot;
+  const controls = [$('.toolbar'), review, $('#column-nav'), $('#filters'), $('#changes')];
+  const room = height - controls.reduce((sum, el) => sum + el.offsetHeight, 0) - head - foot;
   const count = Math.max(3, Math.min(7, Math.floor(room / row)));
   // Use a partial row's worth of spare space for more generous touch targets.
   if (room > count * row && room < (count + 1) * row)
@@ -191,7 +199,7 @@ function sizePreview() {
 
 let pageSize = sizePreview();
 function fitPreview() {
-  if (document.body.classList.contains('expanded')) return;
+  if (!table || document.body.classList.contains('expanded')) return;
   const size = sizePreview();
   if (pageSize === size) return;
   const start = page * pageSize;
@@ -201,25 +209,50 @@ function fitPreview() {
 compact.addEventListener('change', fitPreview);
 window.addEventListener('resize', fitPreview);
 document.fonts.ready.then(fitPreview);
+const controlSizes = new ResizeObserver(fitPreview);
+for (const el of [$('#column-nav'), $('#filters'), $('#changes')]) controlSizes.observe(el);
 const number = (value) => value.toLocaleString('tr-TR');
 const brands = new Set(sample.slice(1).map((row) => row[0]));
 const query = $('#query');
-let source, rows, indices, columns, masked, unique, hasHeaders, isExample, baseName, history;
-let csv, headerLength, blob, protectedRows, protectedCount, results, page, onlyProtected;
-let searchCache, searchTimer, inputBytes;
-let numeric;
-const sizeOf = (value) => new TextEncoder().encode(value).length;
+let table, columns, masked, unique, hasHeaders, isExample, baseName, history;
+let results, page, onlyProtected, searchTimer, searchTask;
+let options,
+  smallOutput,
+  ranges,
+  section = 0,
+  reading;
+let pageRequest = 0,
+  columnStart = 0;
+const columnWindow = 64;
 
-function load(data, name, example = false, bytes = 0) {
-  inputBytes = bytes;
+function presentError(error, fallback) {
+  if (error.name === 'AbortError') return;
+  const errors = {
+    NotReadableError:
+      'Kaynak okunamıyor. Dosyanın taşınmadığından veya değiştirilmediğinden emin olup yeniden açın.',
+    NotFoundError: 'Dosyaya erişilemiyor. Dosyanın konumunu kontrol edip yeniden seçin.',
+    QuotaExceededError: 'Kaydetmek için yeterli alan yok. Diskte yer açın veya başka bir konum seçin.',
+    NotAllowedError:
+      'Dosyaya yazma izni verilmedi. Farklı bir konum seçin veya CSV indir düğmesini kullanın.',
+    SecurityError: 'Tarayıcı burada diske doğrudan yazmaya izin vermiyor. CSV indir düğmesini kullanın.',
+    NoModificationAllowedError:
+      'Dosya başka bir uygulamada açık olabilir. Yeni bir dosya adı seçip tekrar deneyin.',
+  };
+  const message = errors[error.name] || fallback || error.message || 'İşlem tamamlanamadı.';
+  if (dialog.open) {
+    $('#error').textContent = message;
+    $('#error').hidden = false;
+  } else modal('İşlem tamamlanamadı', [element('p', message)]);
+}
+
+function load(model, name, example = false) {
   if (document.body.classList.contains('expanded')) $('#expand').click();
   if (!csvView.hidden) switchView(false);
-  source = data;
-  frame.classList.toggle('long-index', source.length > 999);
-  masked = new Set();
-  unique = false;
-  columns = source[0].map((_, i) => i);
-  hasHeaders = source.length > 1;
+  const digits = String(model.length).length;
+  frame.classList.toggle('long-index', digits > 3);
+  // Use a shared pixel width since the index and its sticky shortcut have different fonts.
+  if (digits > 5) frame.style.setProperty('--index', digits * 8 + 16 + 'px');
+  else frame.style.removeProperty('--index');
   isExample = example;
   history = [];
   baseName = name.replace(/\.(csv|tsv|txt)$/i, '').slice(0, 110) || 'veri';
@@ -229,7 +262,8 @@ function load(data, name, example = false, bytes = 0) {
   $('#source-format').textContent = name.split('.').pop().toUpperCase();
   resetOptions();
   clearFilters();
-  updateOutput();
+  columnStart = 0;
+  updateOutput(model);
   scroller.scrollLeft = 0;
   if (!example) signalImport();
 }
@@ -240,68 +274,89 @@ function resetOptions() {
   $('#separator input').checked = true;
 }
 
-function updateOutput() {
-  ({
-    data: rows,
-    indices,
-    protectedRows,
-    protectedCount,
-  } = project(source, { columns, masked, hasHeaders, unique }));
-  numeric = columns.map((_, j) =>
-    rows.every((row, i) => (hasHeaders && !i) || !row[j] || /^%?\d[\d.,]*%?$/.test(row[j])),
-  );
-  $('table').style.setProperty('--fields', columns.length);
-  const removed = source.length - rows.length;
+function updateOutput(model) {
+  table = model;
+  ({ columns, masked, hasHeaders, unique } = table.options);
+  const removed = table.length - table.count;
   const details = [];
-  if (masked.size) details.push(masked.size + ' sütun maskelendi');
+  if (masked.size) details.push(number(masked.size) + ' sütun maskelendi');
   if (removed) details.push(number(removed) + ' tekrar çıkarıldı');
-  if (columns.length !== source[0].length) details.push(source[0].length - columns.length + ' sütun hariç');
+  if (columns.length !== table.width) details.push(number(table.width - columns.length) + ' sütun hariç');
   $('#changes').textContent = details.join(' · ');
   $('#changes').hidden = !details.length;
-  searchCache = [];
+  // Never leave stale cells in the DOM while reading newly masked data.
+  $('thead').replaceChildren();
+  $('tbody').replaceChildren();
+  section = 0;
   serialize();
-  $('#summary').textContent = protectedCount
-    ? number(protectedCount) + ' hücre korundu'
+  $('#summary').textContent = table.protectedCount
+    ? number(table.protectedCount) + ' hücre korundu'
     : 'Riskli ön ek bulunamadı';
-  drawProtectionMap();
+  $('#protection-map').replaceChildren(
+    ...table.map.map((guarded) => {
+      const marker = element('i');
+      if (guarded) marker.className = 'protected';
+      return marker;
+    }),
+  );
+  $('#report').title = table.protectedCount
+    ? 'Turuncu işaretler korunan hücrelerin çıktıdaki konumunu gösterir. Raporu aç'
+    : 'Formül koruması hakkında bilgi al';
   $('#undo').hidden = !history.length;
-  if (!protectedCount || (hasHeaders && protectedRows.size === 1 && protectedRows.has(0)))
-    onlyProtected = false;
+  $('#saveDisk').hidden = !!table.memory || typeof window.showSaveFilePicker !== 'function';
+  if (onlyProtected && !unsearched(table, true).total) onlyProtected = false;
   filterRows();
 }
 
 function serialize() {
   const separator = $('#separator :checked').value;
-  const lines = Array.from(
-    formatCsvLines(rows, {
-      delimiter: separator === 'tab' ? '\t' : separator,
-      byteOrderMark: $('#bom').checked,
-    }),
-  );
-  headerLength = hasHeaders ? lines[0].length : 0;
-  csv = lines.join('');
-  blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  if (!csvView.hidden) renderCsv(output, csv, headerLength);
-  const unit = blob.size < 1024 ? 0 : blob.size < 1024 ** 2 ? 1 : 2;
-  const size = number(Math.ceil((blob.size / 1024 ** unit) * 10) / 10) + ' ' + ['B', 'KB', 'MB'][unit];
-  const count = rows.length - Number(hasHeaders);
-  const details = [`${number(count)} satır`, `${columns.length} sütun`, size];
-  $('#stats').replaceChildren(...details.map((value, i) => element('span', i ? '•  ' + value : value)));
-  $('#stats').title = details.join(' • ');
+  options = { delimiter: separator === 'tab' ? '\t' : separator, byteOrderMark: $('#bom').checked };
+  smallOutput = table.memory ? memorySection(table, options) : null;
+  ranges = sections(table);
+  if (!csvView.hidden) showSection(section);
+  const bytes = table.file?.size ?? new Blob([smallOutput.csv]).size;
+  const count = table.count - Number(hasHeaders);
+  const details = [number(count) + ' satır', number(columns.length) + ' sütun', fileSize(bytes)];
+  $('#stats').replaceChildren(...details.map((value) => element('span', value)));
+  $('#stats').title =
+    details.slice(0, 2).join(' • ') + ' • ' + (table.file ? 'Kaynak ' : 'CSV ') + details[2];
 }
 
-// Every segment covers the same slice of the exported records, including the header.
-function drawProtectionMap() {
-  const count = Math.min(48, rows.length);
-  const slices = Array.from({ length: count }, () => element('i'));
-  for (const i of protectedRows) {
-    slices[Math.floor((i * count) / rows.length)].className = 'protected';
-  }
-  $('#protection-map').replaceChildren(...slices);
-  $('#report').title = protectedCount
-    ? 'Turuncu işaretler korunan hücrelerin çıktıdaki konumunu gösterir. Raporu aç'
-    : 'Formül koruması hakkında bilgi al';
+function stopReading() {
+  reading?.abort();
+  output.replaceChildren();
+  output.removeAttribute('aria-busy');
 }
+
+async function showSection(index) {
+  stopReading();
+  reading = new AbortController();
+  const { signal } = reading;
+  section = Math.max(0, Math.min(index, ranges.length - 1));
+  const multi = ranges.length > 1;
+  $('#csv-nav').hidden = !multi;
+  $('#csv-section').textContent = 'Bölüm ' + number(section + 1) + ' / ' + number(ranges.length);
+  $('#csv-prev').disabled = !section;
+  $('#csv-next').disabled = section === ranges.length - 1;
+  $('#select-csv').textContent = multi ? 'Bölümü seç' : 'Tümünü seç';
+  $('#select-csv').disabled = true;
+  output.setAttribute('aria-busy', 'true');
+  try {
+    const { csv, headerLength } =
+      smallOutput ?? (await sectionCsv(table, options, { ...ranges[section], signal }));
+    if (signal.aborted) return;
+    renderCsv(output, csv, headerLength);
+    output.scrollTop = output.scrollLeft = 0;
+    $('#select-csv').disabled = false;
+  } catch (error) {
+    if (!signal.aborted) presentError(error);
+  } finally {
+    if (!signal.aborted) output.removeAttribute('aria-busy');
+  }
+}
+$('#csv-prev').onclick = () => showSection(section - 1);
+$('#csv-next').onclick = () => showSection(section + 1);
+$('#csv-section').onclick = () => jump('Bölüm', section, ranges.length, showSection);
 
 function updateExpandLabel() {
   const expanded = document.body.classList.contains('expanded');
@@ -317,8 +372,8 @@ function switchView(showCsv) {
   $('#table-mode').setAttribute('aria-pressed', String(!showCsv));
   $('#csv-mode').setAttribute('aria-pressed', String(showCsv));
   updateExpandLabel();
-  if (showCsv) renderCsv(output, csv, headerLength);
-  else output.replaceChildren();
+  if (showCsv) showSection(section);
+  else stopReading();
   $('#find').setAttribute('aria-expanded', String(!showCsv && !query.hidden));
   if (showCsv) output.scrollTop = output.scrollLeft = 0;
   if (motionEnabled()) {
@@ -347,33 +402,56 @@ function clearFilters() {
   page = 0;
 }
 
-function filterRows() {
+function filterRows(delay = false) {
   clearTimeout(searchTimer);
-  const needle = query.value.toLocaleLowerCase('tr');
-  results = [];
-  for (let i = Number(hasHeaders); i < rows.length; i++) {
-    if (onlyProtected && !protectedRows.has(i)) continue;
-    if (needle) {
-      // NUL is rejected at import/edit, so a query cannot span two cells.
-      searchCache[i] ??= rows[i].join('\0').toLocaleLowerCase('tr');
-      if (!searchCache[i].includes(needle)) continue;
-    }
-    results.push(i);
-  }
+  searchTask?.abort();
   $('#find').setAttribute('aria-expanded', String(csvView.hidden && !query.hidden));
   $('#guardFilter').hidden = !onlyProtected;
   $('#filters').hidden = !onlyProtected && query.hidden;
-  renderPage(page);
+  if (!query.value) {
+    results = unsearched(table, onlyProtected);
+    renderPage(page);
+    return;
+  }
+  searchTask = new AbortController();
+  const { signal } = searchTask;
+  const args = { table, query: query.value, onlyProtected };
+  results = null;
+  pageRequest++;
+  scroller.setAttribute('aria-busy', 'true');
+  $('#empty').hidden = true;
+  $('#range').textContent = 'Aranıyor…';
+  $('#range').disabled = $('#prev').disabled = $('#next').disabled = true;
+  $('#pages').replaceChildren();
+  const progress = (done, total) => {
+    if (!signal.aborted && total) $('#range').textContent = 'Aranıyor… %' + Math.floor((100 * done) / total);
+  };
+  async function search() {
+    try {
+      const filtered = await compute('search', args, { signal, progress });
+      if (signal.aborted) return;
+      results = filtered;
+      renderPage(page);
+    } catch (error) {
+      if (signal.aborted) return;
+      clearFilters();
+      filterRows();
+      presentError(error);
+    }
+  }
+  if (delay && !table.memory) searchTimer = setTimeout(search, 180);
+  else search();
 }
 
-function tableRow(i, header = false) {
+function tableRow({ id, values }, header = false) {
   const tr = element('tr');
   const tag = header ? 'th' : 'td';
-  tr.append(element(tag, header ? '#' : indices[i] + 1 - Number(hasHeaders)));
-  for (const [j, column] of columns.entries()) {
+  tr.append(element(tag, header ? '#' : id + 1 - Number(hasHeaders)));
+  for (let j = columnStart; j < Math.min(columns.length, columnStart + columnWindow); j++) {
+    const column = columns[j];
     const cell = element(tag);
-    if (numeric[j]) cell.classList.add('numeric');
-    const value = rows[i]?.[j] ?? 'Sütun ' + (j + 1);
+    if (table.numeric[j]) cell.classList.add('numeric');
+    const value = values[j] ?? 'Sütun ' + (j + 1);
     const button = element('button');
     button.title = value.slice(0, 500);
     if (isExample && !header && column === 0 && brands.has(value)) button.append(icon(value, true));
@@ -390,8 +468,8 @@ function tableRow(i, header = false) {
       button.disabled = true;
       button.title = 'Bu sütun maskelendi';
       cell.append(button);
-    } else if (i >= 0) {
-      button.onclick = () => edit(indices[i], column);
+    } else if (id >= 0) {
+      button.onclick = () => edit(id, column);
       button.setAttribute('aria-label', (button.title || 'Boş hücre') + ' düzenle');
       cell.append(button);
     } else {
@@ -403,17 +481,42 @@ function tableRow(i, header = false) {
   return tr;
 }
 
-function renderPage(index) {
-  const total = Math.ceil(results.length / pageSize);
+async function renderPage(index, keepColumns = false) {
+  if (!results) return;
+  const request = ++pageRequest;
+  const total = Math.ceil(results.total / pageSize);
   page = Math.max(0, Math.min(index, total - 1));
   const start = page * pageSize;
-  const visible = results.slice(start, start + pageSize);
-  $('thead').replaceChildren(tableRow(hasHeaders ? 0 : -1, true));
-  $('tbody').replaceChildren(...visible.map((i) => tableRow(i)));
-  $('#empty').hidden = !!results.length;
-  $('#range').textContent = results.length
-    ? `${number(start + 1)}–${number(start + visible.length)} / ${number(results.length)} satır`
+  scroller.setAttribute('aria-busy', 'true');
+  let visible;
+  try {
+    visible = await readPage(table, results, start, pageSize);
+  } catch (error) {
+    if (request === pageRequest) presentError(error);
+    return;
+  } finally {
+    if (request === pageRequest) scroller.removeAttribute('aria-busy');
+  }
+  if (request !== pageRequest) return;
+  if (onlyProtected && visible.length && !keepColumns && columns.length > columnWindow) {
+    const match = visible[0].values.findIndex(needsFormulaGuard);
+    if (match !== -1) columnStart = Math.floor(match / columnWindow) * columnWindow;
+  }
+  const end = Math.min(columns.length, columnStart + columnWindow);
+  $('table').style.setProperty('--fields', end - columnStart);
+  $('#column-nav').hidden = columns.length <= columnWindow;
+  $('#column-prev').disabled = !columnStart;
+  $('#column-next').disabled = end >= columns.length;
+  $('#column-section').textContent =
+    number(columnStart + 1) + '–' + number(end) + ' / ' + number(columns.length) + ' sütun';
+  const header = { id: hasHeaders ? 0 : -1, values: hasHeaders ? columns.map((j) => table.labels[j]) : [] };
+  $('thead').replaceChildren(tableRow(header, true));
+  $('tbody').replaceChildren(...visible.map((record) => tableRow(record)));
+  $('#empty').hidden = !!results.total;
+  $('#range').textContent = results.total
+    ? number(start + 1) + '–' + number(start + visible.length) + ' / ' + number(results.total) + ' satır'
     : '0 satır';
+  $('#range').classList.toggle('wide', results.total >= 100000);
   $('#prev').disabled = page === 0;
   $('#next').disabled = page >= total - 1;
   const pages = $('#pages');
@@ -440,10 +543,38 @@ function renderPage(index) {
   }
 }
 
-function edit(i, j) {
-  const label = i === 0 && hasHeaders ? 'Başlık' : i + 1 - Number(hasHeaders) + '. satır';
+async function changeColumns(index) {
+  columnStart = Math.floor(index / columnWindow) * columnWindow;
+  scroller.scrollLeft = 0;
+  await renderPage(page, true);
+  if (index !== columnStart) {
+    const target = $('thead tr')?.cells[index - columnStart + 1];
+    if (target) scroller.scrollLeft = target.offsetLeft - $('th').offsetWidth;
+  }
+}
+$('#column-prev').onclick = () => changeColumns(columnStart - columnWindow);
+$('#column-next').onclick = () => changeColumns(columnStart + columnWindow);
+$('#column-section').onclick = () => jump('Sütun', columnStart, columns.length, changeColumns);
+
+function revise(update) {
+  const fullScan = !!update.options || unique;
+  return task(
+    fullScan ? 'Tablo güncelleniyor' : 'Hücre güncelleniyor',
+    fullScan && !table.memory,
+    (context) => compute('revise', { table, ...update }, context),
+  );
+}
+
+async function edit(id, column) {
+  const current = table;
+  const label = id === 0 && hasHeaders ? 'Başlık' : id + 1 - Number(hasHeaders) + '. satır';
   const area = element('textarea');
-  area.value = source[i][j];
+  try {
+    area.value = await originalCell(table, id, column);
+  } catch (error) {
+    return presentError(error);
+  }
+  if (table !== current) return;
   area.setAttribute('aria-label', 'Hücre değeri');
   const note = element('p');
   const explain = () => {
@@ -454,27 +585,27 @@ function edit(i, j) {
   explain();
   area.oninput = explain;
   const original = area.value;
-  modal(`${label} · ${j + 1}. sütun`, [area, note], 'Kaydet', () => {
+  modal(label + ' · ' + (column + 1) + '. sütun', [area, note], 'Kaydet', async () => {
     if (area.value === original) return;
-    const delta = sizeOf(area.value) - sizeOf(source[i][j]);
-    if (area.value.includes('\0') || inputBytes + delta > MAX_BYTES) {
-      throw new Error('Geçersiz karakter veya 5 MB sınırı aşıldı.');
-    }
-    history.push({ i, j, value: source[i][j], delta });
-    inputBytes += delta;
+    if (area.value.includes('\0')) throw new Error('Hücrede geçersiz bir karakter var.');
+    const model = await revise({ change: { id, column, value: area.value } });
+    history.push({ id, column, value: table.edits.get(id)?.get(column) });
     if (history.length > 30) history.shift();
-    source[i][j] = area.value;
-    updateOutput();
+    updateOutput(model);
     notify('Hücre güncellendi.');
   });
 }
 
-$('#undo').onclick = () => {
-  const { i, j, value, delta } = history.pop();
-  inputBytes -= delta;
-  source[i][j] = value;
-  updateOutput();
-  notify('Son hücre düzenlemesi geri alındı.');
+$('#undo').onclick = async () => {
+  if (!history.length || working()) return;
+  try {
+    const model = await revise({ change: history.at(-1) });
+    history.pop();
+    updateOutput(model);
+    notify('Son hücre düzenlemesi geri alındı.');
+  } catch (error) {
+    presentError(error);
+  }
 };
 
 $('#changes').onclick = () => $('#columns').click();
@@ -491,32 +622,59 @@ $('#columns').onclick = () => {
   const dedup = check(unique, 'Çıktıda aynı olan satırların yalnızca ilkini tut');
   const list = element('div');
   list.className = 'choices';
-  const choices = source[0].map((_, i) => {
-    const keep = check(columns.includes(i), '');
-    const hide = check(masked.has(i), 'Maskele');
-    const entry = element('div');
-    entry.append(keep.wrapper, hide.wrapper);
-    list.append(entry);
-    keep.box.onchange = () => (hide.box.disabled = !keep.box.checked);
-    keep.box.onchange();
-    return { keep, hide };
-  });
+  const kept = new Set(columns);
+  const hidden = new Set(masked);
   const toggle = element('button', 'Tümünü seç / kaldır');
   toggle.type = 'button';
-  toggle.onclick = () => {
-    const state = !choices.every(({ keep }) => keep.box.checked);
-    choices.forEach(({ keep }) => {
-      keep.box.checked = state;
-      keep.box.onchange();
-    });
-  };
-  header.box.onchange = () =>
-    choices.forEach(({ keep, hide }, i) => {
-      const label = header.box.checked && source[0][i] ? source[0][i].slice(0, 100) : 'Sütun ' + (i + 1);
-      keep.wrapper.lastChild.textContent = label;
+  const nav = element('div');
+  nav.className = 'window-nav';
+  nav.hidden = table.width <= columnWindow;
+  const previous = element('button', 'Önceki');
+  const next = element('button', 'Sonraki');
+  previous.type = next.type = 'button';
+  const count = element('span');
+  count.setAttribute('aria-live', 'polite');
+  nav.append(previous, count, next);
+  let first = 0;
+  function drawChoices(start = 0) {
+    first = start;
+    const end = Math.min(start + columnWindow, table.width);
+    const fragment = document.createDocumentFragment();
+    for (let i = start; i < end; i++) {
+      const label =
+        header.box.checked && table.labels[i] ? table.labels[i].slice(0, 100) : 'Sütun ' + (i + 1);
+      const keep = check(kept.has(i), label);
+      const hide = check(hidden.has(i), 'Maskele');
       hide.box.setAttribute('aria-label', label + ' maskele');
-    });
-  header.box.onchange();
+      hide.box.disabled = !keep.box.checked;
+      keep.box.onchange = () => {
+        if (keep.box.checked) kept.add(i);
+        else kept.delete(i);
+        hide.box.disabled = !keep.box.checked;
+      };
+      hide.box.onchange = () => {
+        if (hide.box.checked) hidden.add(i);
+        else hidden.delete(i);
+      };
+      const entry = element('div');
+      entry.append(keep.wrapper, hide.wrapper);
+      fragment.append(entry);
+    }
+    list.replaceChildren(fragment);
+    list.scrollTop = 0;
+    previous.disabled = first === 0;
+    next.disabled = end === table.width;
+    count.textContent = number(first + 1) + '–' + number(end) + ' / ' + number(table.width);
+  }
+  previous.onclick = () => drawChoices(first - columnWindow);
+  next.onclick = () => drawChoices(first + columnWindow);
+  header.box.onchange = () => drawChoices(first);
+  toggle.onclick = () => {
+    if (kept.size === table.width) kept.clear();
+    else for (let i = 0; i < table.width; i++) kept.add(i);
+    drawChoices(first);
+  };
+  drawChoices(Math.floor(columns[columnStart] / columnWindow) * columnWindow);
   modal(
     'Sütunları yönet',
     [
@@ -527,23 +685,31 @@ $('#columns').onclick = () => {
       header.wrapper,
       dedup.wrapper,
       toggle,
+      nav,
       list,
     ],
     'Uygula',
-    () => {
-      const selected = choices.flatMap(({ keep }, i) => (keep.box.checked ? [i] : []));
-      if (!selected.length) throw new Error('En az bir sütun seçin.');
-      columns = selected;
-      masked = new Set(columns.filter((i) => choices[i].hide.box.checked));
-      hasHeaders = header.box.checked;
-      unique = dedup.box.checked;
+    async () => {
+      if (!kept.size) throw new Error('En az bir sütun seçin.');
+      const selected = Array.from(kept).sort((a, b) => a - b);
+      const model = await revise({
+        options: {
+          columns: selected,
+          masked: new Set(selected.filter((i) => hidden.has(i))),
+          hasHeaders: header.box.checked,
+          unique: dedup.box.checked,
+        },
+      });
       clearFilters();
-      updateOutput();
+      columnStart = 0;
+      scroller.scrollLeft = 0;
+      updateOutput(model);
     },
   );
 };
 
 $('#report').onclick = () => {
+  const { protectedCount } = table;
   const items = [
     element(
       'p',
@@ -554,24 +720,19 @@ $('#report').onclick = () => {
     const list = element('div');
     list.className = 'guard-list';
     items.push(element('h3', `${number(protectedCount)} hücre korundu`), list);
-    let shown = 0;
-    for (const i of protectedRows) {
-      for (const j of rows[i].keys()) {
-        if (!needsFormulaGuard(rows[i][j])) continue;
-        const row = hasHeaders && i === 0 ? 'Başlık' : indices[i] + 1 - Number(hasHeaders) + '. satır';
-        const field = hasHeaders && rows[0][j] ? rows[0][j].slice(0, 50) : columns[j] + 1 + '. sütun';
-        const target = element('button');
-        target.type = 'button';
-        const location = `${row} · ${field}`;
-        target.setAttribute('aria-label', location + ' hücresini düzenle');
-        const value = rows[i][j];
-        const preview = element('code', "'" + value.slice(0, 90) + (value.length > 90 ? '…' : ''));
-        target.append(element('span', location), preview, icon('pencil'));
-        target.onclick = () => edit(indices[i], columns[j]);
-        list.append(target);
-        if (++shown === 5) break;
-      }
-      if (shown === 5) break;
+    const shown = table.report.length;
+    for (const { id, column, value } of table.report) {
+      const row = hasHeaders && !id ? 'Başlık' : id + 1 - Number(hasHeaders) + '. satır';
+      const field =
+        hasHeaders && table.labels[column] ? table.labels[column].slice(0, 50) : column + 1 + '. sütun';
+      const target = element('button');
+      target.type = 'button';
+      const location = row + ' · ' + field;
+      target.setAttribute('aria-label', location + ' hücresini düzenle');
+      const preview = element('code', "'" + value);
+      target.append(element('span', location), preview, icon('pencil'));
+      target.onclick = () => edit(id, column);
+      list.append(target);
     }
     if (shown < protectedCount)
       items.push(element('p', '+' + number(protectedCount - shown) + ' hücre daha'));
@@ -582,7 +743,7 @@ $('#report').onclick = () => {
       'Bu önlem tüm riskleri ortadan kaldırmaz. Güvenmediğiniz dosyaları içe aktarırken sütun türü olarak metin seçin.',
     ),
   );
-  if (protectedRows.size > Number(hasHeaders && protectedRows.has(0))) {
+  if (unsearched(table, true).total) {
     modal('Formül koruması', items, 'Korunan satırları göster', () => {
       if (!csvView.hidden) switchView(false);
       clearFilters();
@@ -608,34 +769,34 @@ $('#find').onclick = () => {
 };
 query.oninput = () => {
   page = 0;
-  clearTimeout(searchTimer);
-  if (rows.length > 5000) searchTimer = setTimeout(filterRows, 150);
-  else filterRows();
+  filterRows(true);
 };
 $('#clear').onclick = $('#guardFilter').onclick = () => {
   if (onlyProtected) scroller.scrollLeft = 0;
   clearFilters();
   filterRows();
 };
-$('#range').onclick = () => {
+function jump(kind, current, total, go) {
   const input = element('input');
   input.type = 'number';
   input.min = 1;
-  input.max = Math.ceil(results.length / pageSize);
+  input.max = total;
   input.required = true;
-  input.value = page + 1;
-  input.setAttribute('aria-label', 'Sayfa numarası');
-  modal('Sayfaya git', [element('p', `1 ile ${input.max} arasında bir sayfa seçin.`), input], 'Git', () =>
-    turnPage(input.valueAsNumber - 1),
-  );
+  input.value = current + 1;
+  input.setAttribute('aria-label', kind + ' numarası');
+  const title = { Sayfa: 'Sayfaya git', Bölüm: 'Bölüme git', Sütun: 'Sütuna git' }[kind];
+  modal(title, [element('p', '1 ile ' + number(total) + ' arasında bir sayı girin.'), input], 'Git', () => {
+    go(input.valueAsNumber - 1);
+  });
   input.focus();
   input.select();
-};
-function turnPage(next) {
+}
+$('#range').onclick = () => jump('Sayfa', page, Math.ceil(results.total / pageSize), turnPage);
+async function turnPage(next) {
   if (next === page) return;
   const direction = Math.sign(next - page);
   const usingNumbers = $('#pages').contains(document.activeElement);
-  renderPage(next);
+  await renderPage(next);
   if (usingNumbers) $('#pages [aria-current]')?.focus({ preventScroll: true });
   if (motionEnabled()) {
     $('tbody').animate(
@@ -659,7 +820,7 @@ $('#expand').onclick = () => {
   for (const other of document.querySelectorAll('header,#hero,.settings,.dock,footer')) other.inert = on;
 };
 document.addEventListener('keydown', (event) => {
-  if (dialog.open || sheet.open || event.defaultPrevented || event.isComposing) return;
+  if (working() || dialog.open || sheet.open || event.defaultPrevented || event.isComposing) return;
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditing(event)) {
     event.preventDefault();
     showSearch();
@@ -686,7 +847,15 @@ $('#bomInfo').onclick = (event) => {
   ]);
 };
 
-function rawPreview(title = 'CSV önizleme') {
+function rawPreview(title) {
+  if (!smallOutput) {
+    if (sheet.open) sheet.close();
+    switchView(true);
+    if (title) notify('Pano kullanılamadı. Önizlemeden seçim yapın veya CSV’yi indirin.');
+    return;
+  }
+  const { csv, headerLength } = smallOutput;
+  title ??= 'CSV önizleme';
   const area = element('pre');
   area.tabIndex = 0;
   area.className = 'csv-data';
@@ -705,13 +874,35 @@ function rawPreview(title = 'CSV önizleme') {
 $('#raw').onclick = () => rawPreview();
 $('#copy').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(csv);
+    if (smallOutput) await navigator.clipboard.writeText(smallOutput.csv);
+    else {
+      await task('Kopyalama hazırlanıyor', true, async (context) => {
+        const clipboard = navigator.clipboard;
+        if (!clipboard) throw new Error('Panoya erişilemiyor.');
+        const ready = exportBlob(table, options, context, 'text/plain');
+        if (clipboard.write && globalThis.ClipboardItem) {
+          // Submit the clipboard request during the user gesture. A cancelled
+          // job rejects the item promise and never supplies partial contents.
+          const writing = Promise.resolve().then(() =>
+            clipboard.write([new ClipboardItem({ 'text/plain': ready })]),
+          );
+          const [data, copy] = await Promise.allSettled([ready, writing]);
+          if (data.status === 'rejected') throw data.reason;
+          if (copy.status === 'rejected') throw copy.reason;
+        } else {
+          const bytes = await (await ready).arrayBuffer();
+          context.signal.throwIfAborted();
+          await clipboard.writeText(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes));
+        }
+      });
+    }
     confirmExport($('#copy'), 'CSV panoya kopyalandı.');
-  } catch {
-    rawPreview('Panoya erişilemedi. Elle kopyalayın.');
+  } catch (error) {
+    if (error.name !== 'AbortError') rawPreview('Panoya erişilemedi. Elle kopyalayın.');
   }
 };
-$('#download').onclick = () => {
+
+function exportName() {
   const filename = $('#name')
     .value.trim()
     .replace(/\.csv$/i, '')
@@ -723,21 +914,67 @@ $('#download').onclick = () => {
     notify('Bir dosya adı girin.');
     return;
   }
-  const link = element('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = filename + '.csv';
-  link.click();
-  if (sheet.open) sheet.close();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  confirmExport(
-    $('#download'),
-    link.download.length <= 32 ? link.download + ' indiriliyor.' : 'CSV indirmesi başlatıldı.',
-  );
+  return filename + '.csv';
+}
+
+$('#download').onclick = async () => {
+  const filename = exportName();
+  if (!filename) return;
+  try {
+    const blob = smallOutput
+      ? new Blob([smallOutput.csv], { type: 'text/csv;charset=utf-8' })
+      : await task('CSV hazırlanıyor', true, (context) => exportBlob(table, options, context));
+    const link = element('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    if (sheet.open) sheet.close();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    confirmExport(
+      $('#download'),
+      filename.length <= 32 ? filename + ' indiriliyor.' : 'CSV indirmesi başlatıldı.',
+    );
+  } catch (error) {
+    presentError(error);
+  }
 };
 
-function importDialog(text = '', name = 'veri.csv', issue = '') {
+$('#saveDisk').onclick = async () => {
+  const filename = exportName();
+  if (!filename) return;
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: filename,
+      types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }],
+    });
+    await task('Diske yazılıyor', true, async (context) => {
+      try {
+        const writable = await handle.createWritable();
+        await writeCsv(table, options, writable, context);
+      } catch (error) {
+        if (error.name === 'AbortError' && !context.signal.aborted)
+          throw new Error('Dosya yazma işlemi yarıda kesildi. Yazma iznini ve boş alanı kontrol edin.');
+        throw error;
+      }
+    });
+    if (sheet.open) sheet.close();
+    confirmExport($('#saveDisk'), 'CSV diske kaydedildi.');
+  } catch (error) {
+    presentError(
+      error,
+      'Dosya kaydedilemedi. Yazma iznini ve boş alanı kontrol edin veya CSV indir düğmesini kullanın.',
+    );
+  }
+};
+
+function readSource(file, delimiter) {
+  return task('Tablo okunuyor', file.size > READ_SIZE, (context) =>
+    compute('open', { file, delimiter }, context),
+  );
+}
+
+function importDialog(text = '', name = 'veri.csv', issue = '', file) {
   const input = element('textarea');
-  input.value = text;
   input.placeholder = 'Excel, Sheets veya CSV verilerinizi buraya yapıştırın…';
   input.setAttribute('aria-label', 'Kaynak veri');
   const select = element('select');
@@ -747,65 +984,79 @@ function importDialog(text = '', name = 'veri.csv', issue = '') {
     ['Virgül', ','],
     ['Noktalı virgül', ';'],
     ['Sekme', '\t'],
-  ]) {
+  ])
     select.append(new Option(label, value));
-  }
+  if (!file && text.length > READ_SIZE) file = new Blob([text]);
+  if (!file) input.value = text;
+  // Large, user-initiated pastes bypass the browser's rich text layout.
+  input.onpaste = (event) => {
+    const paste = event.clipboardData?.getData('text/plain');
+    if (
+      !paste ||
+      paste.length <= READ_SIZE ||
+      input.selectionStart !== 0 ||
+      input.selectionEnd !== input.value.length
+    )
+      return;
+    event.preventDefault();
+    const delimiter = select.value;
+    importDialog(paste, name);
+    $('#content select').value = delimiter;
+  };
+  const attached = file ? element('p', name + ' · ' + fileSize(file.size)) : input;
   modal(
-    text ? 'Kaynak veriyi kontrol edin' : 'Veri yapıştır',
-    [
-      element('p', 'Yeni veri, açık tablonun yerini alır. En fazla 5 MB.'),
-      input,
-      element('p', 'Kaynak ayırıcı'),
-      select,
-    ],
+    file || text ? 'Kaynak veriyi kontrol edin' : 'Veri yapıştır',
+    [element('p', 'Yeni veri, açık tablonun yerini alır.'), attached, element('p', 'Kaynak ayırıcı'), select],
     'Tabloyu aç',
-    () => load(parseTable(input.value, select.value), name, false, sizeOf(input.value)),
+    async () => load(await readSource(file ?? new Blob([input.value]), select.value), name),
   );
   if (issue) {
     $('#error').hidden = false;
     $('#error').textContent = issue;
   }
 }
+
 function isEditing(event) {
   return event.target.closest?.('input, textarea, select, [contenteditable]');
 }
-// Only use text passed with a user-initiated paste. Let editable fields
-// handle their own clipboard content and confirm before replacing any data.
 document.addEventListener('paste', (event) => {
-  if (dialog.open || sheet.open || event.defaultPrevented || isEditing(event)) return;
+  if (working() || dialog.open || sheet.open || event.defaultPrevented || isEditing(event)) return;
   const value = event.clipboardData?.getData('text/plain');
   if (!value) return;
   event.preventDefault();
-  if (value.length > MAX_BYTES || sizeOf(value) > MAX_BYTES)
-    return importDialog('', 'veri.csv', 'En fazla 5 MB veri açılabilir.');
   importDialog(value);
 });
 if (/Mac|iPhone|iPad/.test(navigator.platform)) $('#paste kbd').textContent = '⌘ V';
 $('#paste').onclick = () => importDialog();
 $('#open').onclick = () => $('#file').click();
+
 async function openFile(file) {
-  if (!file) return;
+  if (!file || working()) return;
+  if (!/\.(csv|txt|tsv)$/i.test(file.name))
+    return modal('Dosya açılamadı', [element('p', 'CSV, TSV veya TXT dosyası seçin.')]);
   try {
-    if (file.size > MAX_BYTES) throw new Error('En fazla 5 MB veri açılabilir.');
-    if (!/\.(csv|txt|tsv)$/i.test(file.name)) throw new Error('CSV, TSV veya TXT dosyası seçin.');
-    const text = decodeFile(await file.arrayBuffer());
-    if (!text.trim() || text.includes('\0')) throw new Error('UTF-8 biçiminde dolu bir metin dosyası seçin.');
-    let data;
-    try {
-      data = parseTable(text, /\.tsv$/i.test(file.name) ? '\t' : 'auto');
-    } catch (error) {
-      return importDialog(text, file.name, error.message);
-    }
+    const data = await readSource(file, /\.tsv$/i.test(file.name) ? '\t' : 'auto');
     if (!isExample || history.length) {
       modal(
         'Dosyayı aç',
         [element('p', file.name + ' geçerli tablonun yerini alacak. Kaydedilmemiş düzenlemeler silinecek.')],
         'Dosyayı aç',
-        () => load(data, file.name, false, file.size),
+        () => load(data, file.name),
       );
-    } else load(data, file.name, false, file.size);
+    } else load(data, file.name);
   } catch (error) {
-    modal('Dosya açılamadı', [element('p', error.message)]);
+    if (error.name === 'AbortError') return;
+    // The original File is reusable when retrying a large import with a
+    // different delimiter. Small files can also be fixed in-place as text.
+    if (file.size <= READ_SIZE) {
+      try {
+        const text = decodeFile(await file.arrayBuffer());
+        if (text.trim() && !text.includes('\0')) return importDialog(text, file.name, error.message);
+      } catch {
+        /* Preserve the original decoding error. */
+      }
+    }
+    importDialog('', file.name, error.message, file);
   }
 }
 $('#file').onchange = (event) => {
@@ -815,7 +1066,7 @@ $('#file').onchange = (event) => {
 document.addEventListener('dragover', (event) => {
   if (event.dataTransfer.types.includes('Files')) {
     event.preventDefault();
-    if (!dialog.open && !sheet.open) $('#drop').hidden = false;
+    if (!working() && !dialog.open && !sheet.open) $('#drop').hidden = false;
   }
 });
 document.addEventListener('dragleave', (event) => {
@@ -824,7 +1075,7 @@ document.addEventListener('dragleave', (event) => {
 document.addEventListener('drop', (event) => {
   event.preventDefault();
   $('#drop').hidden = true;
-  if (dialog.open || sheet.open) return;
+  if (working() || dialog.open || sheet.open) return;
   if (event.dataTransfer.files.length !== 1) return notify('Tek bir dosya bırakın.');
   openFile(event.dataTransfer.files[0]);
 });
@@ -840,7 +1091,7 @@ $('#help').onclick = () =>
     element('h3', '1. Verinizi açın'),
     element(
       'p',
-      '5 MB’a kadar UTF-8 CSV, TSV veya TXT dosyası bırakın ya da bir tablodan kopyaladığınız verileri yapıştırın. Tüm satırlar aynı sayıda sütun içermeli.',
+      'UTF-8 CSV, TSV veya TXT dosyası bırakın ya da bir tablodan kopyaladığınız verileri yapıştırın. Tüm satırlar aynı sayıda sütun içermeli.',
     ),
     element('h3', '2. İnceleyin ve düzenleyin'),
     element(
@@ -850,7 +1101,12 @@ $('#help').onclick = () =>
     element('h3', '3. Çıktıyı kontrol edin'),
     element(
       'p',
-      'Büyüteçle veya / tuşuyla tabloda arama yapın. Arama yalnızca görünümü filtreler. CSV sekmesinde tüm çıktıyı inceleyin. Excel sütunları ayırmıyorsa noktalı virgülü deneyin.',
+      'Büyüteçle veya / tuşuyla tabloda arama yapın. Arama yalnızca görünümü filtreler. CSV sekmesinde büyük tabloları bölüm bölüm inceleyin. Excel sütunları ayırmıyorsa noktalı virgülü deneyin.',
+    ),
+    element('h3', '4. Dosyayı kaydedin'),
+    element(
+      'p',
+      'CSV indir tüm çıktıyı kaydeder. Büyük dosyalarda tarayıcınız destekliyorsa Diske kaydet seçeneğiyle yeni bir dosyaya parça parça yazabilirsiniz. Pano, bellek ve boş disk alanı cihazınıza bağlıdır.',
     ),
     element(
       'p',
@@ -870,7 +1126,7 @@ $('#theme').onclick = () => {
   document.documentElement.style.setProperty('--origin', `${x + width / 2}px ${y + height / 2}px`);
   document.startViewTransition(toggleTheme);
 };
-function loadExample() {
-  load(structuredClone(sample), 'trafik-raporu.csv', true, sizeOf(formatCsv(sample)));
+async function loadExample() {
+  load(await compute('open', { data: sample }), 'trafik-raporu.csv', true);
 }
 loadExample();

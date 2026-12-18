@@ -1,4 +1,4 @@
-import { signalSuccess } from './scene.js';
+import { enableSheetDrag, motionEnabled, signalSuccess } from './scene.js';
 import { formatCsv, needsFormulaGuard } from '../dist/format.js';
 import { decodeFile, MAX_BYTES, parseTable } from './import.js';
 import { project } from './projection.js';
@@ -42,17 +42,103 @@ function setIcon(button, name, label) {
 let timer;
 function notify(message) {
   const toast = $('#toast');
+  const surface = sheet.open ? sheet : document.body;
+  if (toast.parentNode !== surface) surface.append(toast);
   toast.textContent = message;
   toast.classList.add('show');
   clearTimeout(timer);
   timer = setTimeout(() => toast.classList.remove('show'), 3200);
 }
 
-const dialog = $('dialog');
+function confirmExport(button, message) {
+  signalSuccess();
+  notify(message);
+  const original = button.querySelector('svg');
+  if (original.classList.contains('success')) return;
+  const mark = icon('check');
+  mark.classList.add('success');
+  original.replaceWith(mark);
+  setTimeout(() => mark.replaceWith(original), 1800);
+}
+
+const dialog = $('#modal');
+const sheet = $('#sheet');
 const content = $('#content');
+const compact = matchMedia('(max-width: 920px)');
+const settings = $('.settings');
+const actions = $('.export');
+const scroller = $('.scroll');
+const step = $('#step');
+const frame = scroller.parentNode;
+enableSheetDrag(sheet);
+
+// Keep one copy of every input, including the current filename and delimiter,
+// when moving between the side panel and the phone's bottom sheet.
+function layout() {
+  if (compact.matches) {
+    sheet.append(settings);
+    $('#changes').before($('#report'));
+    if (!sheet.open) $('.dock').append(actions);
+  } else {
+    if (sheet.open) sheet.close();
+    $('.workspace').append(settings);
+    $('#raw').before($('#report'), actions);
+  }
+}
+compact.addEventListener('change', layout);
+layout();
+$('#options').onclick = () => {
+  $('#raw').before(actions);
+  sheet.showModal();
+  $('#dismiss').focus({ preventScroll: true });
+};
+$('#dismiss').onclick = () => sheet.close();
+sheet.addEventListener('close', () => {
+  if (sheet.contains($('#toast'))) $('#toast').classList.remove('show');
+  if (compact.matches && !sheet.open) $('.dock').append(actions);
+});
+for (const panel of [sheet, dialog]) {
+  panel.addEventListener('click', (event) => {
+    if (event.target !== panel || (panel === dialog && !$('#cancel').hidden)) return;
+    const rect = panel.getBoundingClientRect();
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    )
+      panel.close();
+  });
+}
+
+function updateEdges() {
+  const more = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1;
+  frame.classList.toggle('more-left', scroller.scrollLeft > 1);
+  frame.classList.toggle('more-right', more);
+  step.hidden = scroller.scrollWidth <= scroller.clientWidth + 1;
+  if (!step.hidden) {
+    const label = more ? 'Sağdaki sütunları göster' : 'İlk sütuna dön';
+    if (step.title !== label) setIcon(step, more ? 'arrow-right' : 'arrow-left', label);
+  }
+}
+// Keep this control outside the scrollable table so that focusing it never
+// scrolls back to column one before the requested direction is known.
+step.onclick = () => {
+  const width = scroller.clientWidth - step.offsetWidth;
+  const forward = frame.classList.contains('more-right');
+  scroller.scrollTo({
+    left: forward ? scroller.scrollLeft + width : 0,
+    behavior: motionEnabled() ? 'smooth' : 'instant',
+  });
+};
+scroller.addEventListener('scroll', updateEdges, { passive: true });
+const sizes = new ResizeObserver(updateEdges);
+sizes.observe(scroller);
+sizes.observe($('table'));
 function modal(title, children, action = 'Tamam', submit) {
   $('#dialog-title').textContent = title;
   content.replaceChildren(...children);
+  content.scrollTop = 0;
   $('#error').hidden = true;
   $('#error').textContent = '';
   $('#confirm').textContent = action;
@@ -77,19 +163,55 @@ dialog.addEventListener('close', () => {
   $('#error').textContent = '';
 });
 
-let pageSize = 7;
+function sizePreview() {
+  scroller.style.removeProperty('--row');
+  if (!compact.matches) return 7;
+  // Account for wrapped copy, the fixed dock and the phone's safe areas.
+  // Scroll short screens instead of shrinking touch targets below three rows.
+  const style = getComputedStyle(document.documentElement);
+  const row = parseFloat(style.getPropertyValue('--row'));
+  const head = parseFloat(style.getPropertyValue('--head'));
+  const fixed =
+    $('.workspace').offsetTop +
+    $('.toolbar').offsetHeight +
+    $('#report').offsetHeight +
+    head +
+    $('.pager').offsetHeight +
+    $('.dock').offsetHeight;
+  const room = innerHeight - fixed - 16;
+  const count = Math.max(3, Math.min(7, Math.floor(room / row)));
+  // Use a partial row's worth of spare space for more generous touch targets.
+  if (room > count * row && room < (count + 1) * row)
+    scroller.style.setProperty('--row', Math.floor(room / count) + 'px');
+  return count;
+}
+
+let pageSize = sizePreview();
+function fitPreview() {
+  if (document.body.classList.contains('expanded')) return;
+  const size = sizePreview();
+  if (pageSize === size) return;
+  const start = page * pageSize;
+  pageSize = size;
+  renderPage(Math.floor(start / size));
+}
+compact.addEventListener('change', fitPreview);
+window.addEventListener('resize', fitPreview);
+document.fonts.ready.then(fitPreview);
 const number = (value) => value.toLocaleString('tr-TR');
 const brands = new Set(sample.slice(1).map((row) => row[0]));
 const query = $('#query');
 let source, rows, indices, columns, masked, unique, hasHeaders, isExample, baseName, history;
 let csv, blob, protectedRows, protectedCount, results, page, onlyProtected;
 let searchCache, searchTimer, inputBytes;
+let numeric;
 const sizeOf = (value) => new TextEncoder().encode(value).length;
 
 function load(data, name, example = false, bytes = 0) {
   inputBytes = bytes;
   if (document.body.classList.contains('expanded')) $('#expand').click();
   source = data;
+  frame.classList.toggle('long-index', source.length > 999);
   masked = new Set();
   unique = false;
   columns = source[0].map((_, i) => i);
@@ -103,6 +225,8 @@ function load(data, name, example = false, bytes = 0) {
   resetOptions();
   clearFilters();
   updateOutput();
+  scroller.scrollLeft = 0;
+  if (!example) signalSuccess();
 }
 
 function resetOptions() {
@@ -118,6 +242,10 @@ function updateOutput() {
     protectedRows,
     protectedCount,
   } = project(source, { columns, masked, hasHeaders, unique }));
+  numeric = columns.map((_, j) =>
+    rows.every((row, i) => (hasHeaders && !i) || !row[j] || /^%?\d[\d.,]*%?$/.test(row[j])),
+  );
+  $('table').style.setProperty('--fields', columns.length);
   const removed = source.length - rows.length;
   const details = [];
   if (masked.size) details.push(masked.size + ' sütun maskelendi');
@@ -145,7 +273,9 @@ function serialize() {
   const unit = blob.size < 1024 ? 0 : blob.size < 1024 ** 2 ? 1 : 2;
   const size = number(Math.ceil((blob.size / 1024 ** unit) * 10) / 10) + ' ' + ['B', 'KB', 'MB'][unit];
   const count = rows.length - Number(hasHeaders);
-  $('#stats').textContent = `${number(count)} satır  •  ${columns.length} sütun  •  ${size}`;
+  const details = [`${number(count)} satır`, `${columns.length} sütun`, size];
+  $('#stats').replaceChildren(...details.map((value, i) => element('span', i ? '•  ' + value : value)));
+  $('#stats').title = details.join(' • ');
 }
 
 function clearFilters() {
@@ -180,6 +310,7 @@ function tableRow(i, header = false) {
   tr.append(element(tag, header ? '#' : indices[i] + 1 - Number(hasHeaders)));
   for (const [j, column] of columns.entries()) {
     const cell = element(tag);
+    if (numeric[j]) cell.classList.add('numeric');
     const value = rows[i]?.[j] ?? 'Sütun ' + (j + 1);
     const button = element('button');
     button.title = value.slice(0, 500);
@@ -203,7 +334,7 @@ function tableRow(i, header = false) {
       cell.append(button);
     } else {
       cell.append(text);
-      cell.className = 'generated';
+      cell.classList.add('generated');
     }
     tr.append(cell);
   }
@@ -224,16 +355,27 @@ function renderPage(index) {
   $('#prev').disabled = page === 0;
   $('#next').disabled = page >= total - 1;
   const pages = $('#pages');
+  pages.classList.toggle('many', total >= 100);
   pages.replaceChildren();
   $('#range').disabled = total <= 1;
   const first = Math.max(0, Math.min(total - 3, page - 1));
   for (let p = first; p < Math.min(total, first + 3); p++) {
     const button = element('button', p + 1);
     if (p === page) button.setAttribute('aria-current', 'page');
-    button.onclick = () => renderPage(p);
+    button.onclick = () => turnPage(p);
     pages.append(button);
   }
-  $('.scroll').scrollTop = 0;
+  scroller.scrollTop = 0;
+  updateEdges();
+  if (onlyProtected) {
+    const guarded = $('tbody .guarded');
+    if (guarded) {
+      const rect = guarded.getBoundingClientRect();
+      const bounds = scroller.getBoundingClientRect();
+      if (rect.right > bounds.right || rect.left < bounds.left + $('th').offsetWidth)
+        scroller.scrollLeft += rect.left + rect.width / 2 - bounds.left - bounds.width / 2;
+    }
+  }
 }
 
 function edit(i, j) {
@@ -343,18 +485,28 @@ $('#report').onclick = () => {
   const items = [
     element(
       'p',
-      'Formül gibi yorumlanabilecek metinlerin başına CSV çıktısında bir kesme işareti eklenir. Tabloda özgün değerleri görürsünüz.',
+      'Formüle benzeyen değerlerin başına CSV’de kesme işareti eklenir. Tabloda özgün değerler kalır.',
     ),
   ];
   if (protectedCount) {
-    items.push(element('h3', `${number(protectedCount)} hücre korundu`));
+    const list = element('div');
+    list.className = 'guard-list';
+    items.push(element('h3', `${number(protectedCount)} hücre korundu`), list);
     let shown = 0;
     for (const i of protectedRows) {
       for (const j of rows[i].keys()) {
         if (!needsFormulaGuard(rows[i][j])) continue;
         const row = hasHeaders && i === 0 ? 'Başlık' : indices[i] + 1 - Number(hasHeaders) + '. satır';
-        const field = hasHeaders ? rows[0][j].slice(0, 50) : j + 1 + '. sütun';
-        items.push(element('p', `${row} · ${field} → '${rows[i][j].slice(0, 60)}`));
+        const field = hasHeaders && rows[0][j] ? rows[0][j].slice(0, 50) : columns[j] + 1 + '. sütun';
+        const target = element('button');
+        target.type = 'button';
+        const location = `${row} · ${field}`;
+        target.setAttribute('aria-label', location + ' hücresini düzenle');
+        const value = rows[i][j];
+        const preview = element('code', "'" + value.slice(0, 90) + (value.length > 90 ? '…' : ''));
+        target.append(element('span', location), preview, icon('pencil'));
+        target.onclick = () => edit(indices[i], columns[j]);
+        list.append(target);
         if (++shown === 5) break;
       }
       if (shown === 5) break;
@@ -391,6 +543,7 @@ query.oninput = () => {
   else filterRows();
 };
 $('#clear').onclick = $('#guardFilter').onclick = () => {
+  if (onlyProtected) scroller.scrollLeft = 0;
   clearFilters();
   filterRows();
 };
@@ -403,23 +556,40 @@ $('#range').onclick = () => {
   input.value = page + 1;
   input.setAttribute('aria-label', 'Sayfa numarası');
   modal('Sayfaya git', [element('p', `1 ile ${input.max} arasında bir sayfa seçin.`), input], 'Git', () =>
-    renderPage(input.valueAsNumber - 1),
+    turnPage(input.valueAsNumber - 1),
   );
   input.focus();
   input.select();
 };
-$('#prev').onclick = () => renderPage(page - 1);
-$('#next').onclick = () => renderPage(page + 1);
+function turnPage(next) {
+  if (next === page) return;
+  const direction = Math.sign(next - page);
+  const usingNumbers = $('#pages').contains(document.activeElement);
+  renderPage(next);
+  if (usingNumbers) $('#pages [aria-current]')?.focus({ preventScroll: true });
+  if (motionEnabled()) {
+    $('tbody').animate(
+      [
+        { opacity: 0.5, transform: `translateY(${direction * 6}px)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 230, easing: 'cubic-bezier(.22,.8,.28,1)' },
+    );
+  }
+}
+$('#prev').onclick = () => turnPage(page - 1);
+$('#next').onclick = () => turnPage(page + 1);
 $('#expand').onclick = () => {
   const on = document.body.classList.toggle('expanded');
   const position = page * pageSize;
-  pageSize = on ? 50 : 7;
+  if (on) scroller.style.removeProperty('--row');
+  pageSize = on ? 50 : sizePreview();
   renderPage(Math.floor(position / pageSize));
   setIcon($('#expand'), on ? 'minimize-2' : 'maximize-2', on ? 'Tabloyu küçült' : 'Tabloyu genişlet');
-  for (const other of document.querySelectorAll('header,#hero,.settings,footer')) other.inert = on;
+  for (const other of document.querySelectorAll('header,#hero,.settings,.dock,footer')) other.inert = on;
 };
 document.addEventListener('keydown', (event) => {
-  if (!dialog.open && event.key === 'Escape') {
+  if (!dialog.open && !sheet.open && event.key === 'Escape') {
     if (!$('#filters').hidden) $('#clear').click();
     else if (document.body.classList.contains('expanded')) $('#expand').click();
   }
@@ -460,8 +630,7 @@ $('#raw').onclick = () => rawPreview();
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(csv);
-    signalSuccess();
-    notify('CSV panoya kopyalandı.');
+    confirmExport($('#copy'), 'CSV panoya kopyalandı.');
   } catch {
     rawPreview('Panoya erişilemedi. Elle kopyalayın.');
   }
@@ -473,6 +642,7 @@ $('#download').onclick = () => {
     .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]/gu, '_')
     .replace(/[. ]+$/, '');
   if (!filename) {
+    if (compact.matches && !sheet.open) $('#options').click();
     $('#name').focus();
     notify('Bir dosya adı girin.');
     return;
@@ -481,9 +651,12 @@ $('#download').onclick = () => {
   link.href = URL.createObjectURL(blob);
   link.download = filename + '.csv';
   link.click();
-  signalSuccess();
+  if (sheet.open) sheet.close();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  notify(link.download + ' indiriliyor.');
+  confirmExport(
+    $('#download'),
+    link.download.length <= 32 ? link.download + ' indiriliyor.' : 'CSV indirmesi başlatıldı.',
+  );
 };
 
 function importDialog(text = '', name = 'veri.csv', issue = '') {
@@ -551,7 +724,7 @@ $('#file').onchange = (event) => {
 document.addEventListener('dragover', (event) => {
   if (event.dataTransfer.types.includes('Files')) {
     event.preventDefault();
-    if (!dialog.open) $('#drop').hidden = false;
+    if (!dialog.open && !sheet.open) $('#drop').hidden = false;
   }
 });
 document.addEventListener('dragleave', (event) => {
@@ -560,7 +733,7 @@ document.addEventListener('dragleave', (event) => {
 document.addEventListener('drop', (event) => {
   event.preventDefault();
   $('#drop').hidden = true;
-  if (dialog.open) return;
+  if (dialog.open || sheet.open) return;
   if (event.dataTransfer.files.length !== 1) return notify('Tek bir dosya bırakın.');
   openFile(event.dataTransfer.files[0]);
 });
@@ -598,11 +771,7 @@ function toggleTheme() {
   setIcon($('#theme'), dark ? 'sun' : 'moon', dark ? 'Açık temaya geç' : 'Koyu temaya geç');
 }
 $('#theme').onclick = () => {
-  if (
-    !document.startViewTransition ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    $('#hero').classList.contains('paused')
-  ) {
+  if (!document.startViewTransition || !motionEnabled()) {
     toggleTheme();
     return;
   }

@@ -29,6 +29,7 @@ Open `dist/SafeExport.html`. Alternatively, run `npm start` and visit [the local
 - Drop a UTF-8 CSV, TSV or TXT file, paste tabular data or explore the sample report. Check the parsed columns. If detection is ambiguous, choose the source separator manually in the paste dialog.
 - Edit cells, undo edits, inspect flagged rows, omit or mask columns and optionally keep the first occurrence of each identical projected row. **Check the header setting before masking.** The first row of multirow input defaults to a header and stays visible. Masking replaces nonempty data values with `[GİZLİ]`.
 - Choose the output delimiter and UTF-8 BOM setting, then inspect the CSV, copy or download. Search, pagination and the guarded-row filter change only the view.
+- In the [phone layout](docs/mobile.png), swipe across columns or use the arrow in the table corner. Open **Ayarlar** in the bottom bar to change the filename and export options. Drag the panel down to close it. The download and copy actions stay within reach.
 - The Turkish UI supports light and dark themes, a motion pause button and the system reduced motion preference.
 
 The Studio accepts rectangular tables up to 5 MiB, 50,001 rows including the header, 256 columns and 250,000 cells in total. Imported fields stay strings, including negative numbers. Automatic delimiter detection is heuristic. Recheck the output before sharing. The source file stays unchanged and edits are lost on reload.
@@ -148,7 +149,7 @@ await pipeline(formatCsvLines(rows), createWriteStream('report.csv'));
 
 ## Tests
 
-`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright in Chromium, blocking external requests. Set `CHROMIUM_PATH` to your Chromium executable if it is outside `/usr/bin/chromium`. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
+`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright, blocking external requests. It uses Chromium at `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to use another installation or `WEBKIT_PATH` to test with a compatible Playwright WebKit executable. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
 
 ## Security limitations
 

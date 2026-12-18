@@ -16,11 +16,17 @@ npm run offline
 ## İlk dışa aktarım
 
 1. **Dosya yükle** ile UTF-8 kodlu CSV, TSV veya TXT dosyası seçin. Dosyayı sayfaya bırakabilir veya **Veri yapıştır** ile bir tablodan kopyaladığınız hücreleri ekleyebilirsiniz.
-2. Tabloda her değerin doğru sütunda olduğunu kontrol edin. Ayırıcı yanlış algılandıysa **Veri yapıştır** penceresindeki kaynak ayırıcıyı elle seçin. Sağ paneldeki ayırıcı yalnızca çıktıyı değiştirir.
+2. Tabloda her değerin doğru sütunda olduğunu kontrol edin. Ayırıcı yanlış algılandıysa **Veri yapıştır** penceresindeki kaynak ayırıcıyı elle seçin. Dışa aktarma ayarlarındaki ayırıcı yalnızca çıktıyı değiştirir.
 3. Düzenlenecek hücreye dokunun. Son 30 düzenlemeyi geri alabilirsiniz. Büyüteçle arama yapabilir, satır sayacından başka bir sayfaya geçebilir ve geniş görünümde 50 satırı birlikte inceleyebilirsiniz.
 4. **Sütunları yönet** simgesinden başlık seçimini kontrol edin. Başlıksız dosyalarda ilk satırı başlık olarak gösterme seçeneğini kapatın. Paylaşmak istemediğiniz sütunları kaldırın veya maskeleyin. Maske, dolu veri hücrelerini `[GİZLİ]` ile değiştirir. **Başlıkları maskelemez.** İsterseniz seçim ve maskeleme sonrasında aynı olan satırların yalnızca ilkini tutabilirsiniz.
-5. **Formül koruması aktif** bölümünden etkilenen hücreleri inceleyin. Turuncu işaretli hücrelerde özgün değeri görürsünüz. Çıktıda bu metinlerin başına kesme işareti eklenir.
+5. **Formül koruması aktif** bölümünden etkilenen hücreleri inceleyin. Rapordaki kalem simgesi özgün değeri düzenlemenizi sağlar. Çıktıda korunan metinlerin başına kesme işareti eklenir. **Korunan satırları göster** seçeneği tabloyu filtreler.
 6. **CSV önizleme** ile son içeriği kontrol edin. Arama, sayfalama ve korunan satır filtresi yalnızca ekrandaki görünümü değiştirir. **CSV indir** veya kopyala düğmesi seçili sütunlardaki tüm çıktı satırlarını içerir.
+
+## Telefonda kullanım
+
+[Telefon görünümünde](mobile.png) tabloyu yatay kaydırabilir veya sol üstteki oka dokunabilirsiniz. Son sütuna ulaştığınızda ok sizi ilk sütuna döndürür. Tabloyu büyütmek için dosya adının sağındaki çapraz okları kullanın.
+
+Alt çubuktaki **Ayarlar** düğmesi dosya adını, ayırıcıyı, UTF-8 BOM seçeneğini ve CSV önizlemeyi açar. Başlığından aşağı sürükleyerek paneli kapatabilirsiniz. Seçimleriniz korunur. **CSV indir** ve kopyala düğmeleri panel kapalıyken de kullanılabilir.
 
 ## Sınırlar
 

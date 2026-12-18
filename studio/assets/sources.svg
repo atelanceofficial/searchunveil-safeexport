@@ -7,7 +7,7 @@
 </symbol>
 <symbol viewBox="0 0 24 24" id="Instagram">
  <linearGradient id="ig" x1=".2" y1="1" x2=".8" y2="0"><stop stop-color="#ffb227"/><stop offset=".52" stop-color="#fa1975"/><stop offset="1" stop-color="#7838df"/></linearGradient>
- <rect width="24" height="24" rx="7" fill="url(#ig)"/>
+ <rect width="24" height="24" rx="7" fill="url(#ig) #e62d78"/>
  <g stroke="white" stroke-width="1.8" fill="none"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17" cy="7" r="1.1" fill="white"/>
 </symbol>
 <symbol viewBox="0 0 24 24" id="LinkedIn"><rect width="24" height="24" rx="4" fill="#0877ba"/><circle cx="5.5" cy="6" r="2" fill="white"/><path fill="white" d="M4 9h3v11H4zm5.5 0h3v1.5C14 8 20 7.5 20 14v6h-3v-6q0-2-2-2t-2.3 2v6H9.5z"/></symbol>

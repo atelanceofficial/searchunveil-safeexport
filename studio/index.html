@@ -2,7 +2,7 @@
 <html lang="tr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
       content="CSV verilerinizi cihazınızda inceleyin, formül risklerini azaltın ve düzenlediğiniz tabloyu indirin."
@@ -16,16 +16,16 @@
     <header>
       <nav class="wrap" aria-label="Ana menü">
         <div class="brand">
-          <img width="34" height="36" src="./assets/mark.svg" alt="" />
+          <img width="38" height="38" src="./assets/mark.svg" alt="" />
           <div>
             <span class="brand-name">SafeExport</span>
             <span class="author" lang="en">By Atelance</span>
           </div>
         </div>
         <div class="space"></div>
-        <span class="local"><i></i> Yerel işlem</span>
+        <span class="local"><i data-icon="lock-keyhole"></i> Bu cihazda işlenir</span>
         <span class="divider"></span>
-        <button id="help" class="quiet" title="Kullanım kılavuzu">
+        <button id="help" class="quiet" aria-label="Kılavuz" title="Kullanım kılavuzu">
           <i data-icon="book-open"></i><span>Kılavuz</span>
         </button>
         <button id="theme" class="icon" aria-label="Koyu temaya geç" title="Koyu temaya geç">
@@ -46,29 +46,68 @@
       </nav>
     </header>
     <main class="wrap">
+      <noscript>SafeExport’u kullanmak için bu sayfayı JavaScript etkin bir tarayıcıda açın.</noscript>
       <section id="hero">
         <div class="art" aria-hidden="true">
-          <svg id="sky" viewBox="0 0 960 300" preserveAspectRatio="none">
+          <svg class="traces" viewBox="0 0 740 320" fill="none">
             <defs>
-              <linearGradient id="stream" x1="0" x2="1" y1="0" y2=".1">
-                <stop stop-color="#284fff" />
-                <stop offset=".33" stop-color="#775dff" />
-                <stop offset=".54" stop-color="#43baff" />
-                <stop offset=".78" stop-color="#168bff" />
-                <stop offset="1" stop-color="#a086ff" />
-              </linearGradient>
+              <path
+                id="circuit-a"
+                d="M-24 228 118 134q11-7 24-2l72 28q14 6 26-2l98-63m76 86 142 56q14 5 25-2l174-115"
+              />
+              <path
+                id="circuit-b"
+                d="M90 -20 315 68q11 5 23-2L454-10M272 258l105-69 139-93q12-8 24-3l45 17q13 5 25-3L776-3"
+              />
+              <path id="circuit-c" d="M6 115 216 196q13 5 25-2l92-61m57 67 83 32q12 5 18 15l50 83" />
             </defs>
+            <g class="leads">
+              <use href="#circuit-a" />
+              <use href="#circuit-b" />
+              <use href="#circuit-c" />
+              <path
+                d="m66 285 104-69q15-10 30-4l160 62q14 5 25-2l157-104q12-8 24-3l175 68M158 0l373 145q13 5 24-2L770 1"
+              />
+              <path
+                stroke-dasharray="3 5"
+                d="M86 216 421 -6m-88 347L698 99M0 42l721 281M116 305l150-99 95-62M453 26l292 114"
+              />
+            </g>
+            <g class="pulses">
+              <use href="#circuit-a" />
+              <use href="#circuit-b" />
+              <use href="#circuit-c" />
+            </g>
+            <g class="vias">
+              <circle cx="214" cy="160" r="3" />
+              <circle cx="581" cy="235" r="3" />
+              <circle cx="540" cy="93" r="3" />
+              <circle cx="272" cy="258" r="3" />
+              <circle cx="170" cy="216" r="3" />
+            </g>
+            <path
+              class="registration"
+              d="M155 69h10m-5-5v10m443 104h10m-5-5v10M299 289h10m-5-5v10M475 46h10m-5-5v10"
+            />
           </svg>
-          <div class="beam"></div>
-          <img class="shield" src="./assets/shield.svg" alt="" />
+          <div class="assembly">
+            <div class="shadow"></div>
+            <img class="base" src="./assets/base.webp" alt="" width="1200" height="930" />
+            <img class="core" src="./assets/core.webp" alt="" width="1200" height="930" />
+            <img class="shield" src="./assets/shield.webp" alt="" width="1200" height="930" />
+          </div>
         </div>
         <div class="intro">
-          <h1>Güvenli dışa aktarım<span>.</span></h1>
-          <p>Verilerinizi inceleyin, riskli hücreleri koruyun ve CSV olarak indirin.</p>
+          <h1>
+            Güvenli <span>dışa aktarım<span class="period">.</span></span>
+          </h1>
+          <p>
+            Hassas sütunları maskeleyin, riskli hücreleri inceleyin ve CSV dosyanızı paylaşmaya hazırlayın.
+          </p>
           <div class="actions">
             <button class="primary" id="open"><i data-icon="upload"></i>Dosya yükle</button>
             <button id="paste"><i data-icon="clipboard-paste"></i>Veri yapıştır</button>
-            <span>veya buraya sürükleyin</span>
+            <span>veya dosyayı sürükleyin</span>
           </div>
         </div>
         <input
@@ -84,11 +123,16 @@
       <div class="workspace">
         <section class="panel preview" id="preview" aria-label="Veri önizleme">
           <div class="toolbar">
-            <div class="file-icon"><i data-icon="file-spreadsheet"></i></div>
+            <svg class="file-icon" aria-hidden="true" viewBox="0 0 36 42" fill="none">
+              <path class="paper" d="M6 1.5h15.6L33 13v23a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V5.5a4 4 0 0 1 4-4Z" />
+              <path class="fold" d="M21.5 1.5v8a3.5 3.5 0 0 0 3.5 3.5h8Z" />
+              <rect x="8.5" y="18.5" width="18" height="14" rx="2" fill="currentColor" />
+              <path stroke="white" stroke-width="1.35" d="M14.5 18v15m-6-9.5h18m-18 4.5h18" />
+            </svg>
             <div class="file-info">
               <div>
                 <h2 id="source"></h2>
-                <span id="sample">Örnek veri</span>
+                <span id="sample">Örnek<span> veri</span></span>
               </div>
               <p id="stats"></p>
             </div>
@@ -126,12 +170,15 @@
             <button id="guardFilter" hidden><i data-icon="shield-check"></i>Korunanlar</button>
             <button id="clear" class="icon" aria-label="Filtreleri kapat"><i data-icon="x"></i></button>
           </div>
-          <div class="scroll" role="region" tabindex="0" aria-label="Tablo">
-            <table>
-              <thead></thead>
-              <tbody></tbody>
-            </table>
-            <p id="empty" hidden>Bu filtreyle eşleşen satır bulunamadı.</p>
+          <div class="table-frame">
+            <button type="button" id="step" class="icon" aria-controls="table-scroll" hidden></button>
+            <div id="table-scroll" class="scroll" role="region" tabindex="0" aria-label="Tablo">
+              <table>
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+              <p id="empty" hidden>Bu filtreyle eşleşen satır bulunamadı.</p>
+            </div>
           </div>
           <div class="pager">
             <button id="range" title="Sayfaya git" aria-live="polite"></button>
@@ -143,14 +190,15 @@
             </button>
           </div>
         </section>
-        <section class="panel settings">
+        <section class="panel settings" aria-labelledby="settings-title">
           <div class="setting-title">
             <i data-icon="sliders-horizontal"></i>
-            <h2>Dışa aktarma ayarları</h2>
+            <h2 id="settings-title">Dışa aktarma ayarları</h2>
             <div class="space"></div>
             <button id="reset" class="icon" aria-label="Ayarları sıfırla" title="Ayarları sıfırla">
               <i data-icon="rotate-ccw"></i>
             </button>
+            <button id="dismiss" class="icon" aria-label="Ayarları kapat"><i data-icon="x"></i></button>
           </div>
           <label for="name">Dosya adı</label>
           <div class="input">
@@ -183,12 +231,18 @@
           <button id="raw" class="quiet"><i data-icon="code-xml"></i>CSV önizleme</button>
         </section>
       </div>
+      <div class="dock">
+        <button id="options" aria-haspopup="dialog" aria-controls="sheet">
+          <i data-icon="sliders-horizontal"></i>Ayarlar
+        </button>
+      </div>
       <footer>
-        <span><i data-icon="lock-keyhole"></i> Verileriniz cihazınızdan ayrılmaz.</span>
+        <span><i data-icon="lock-keyhole"></i> Dosyanız sunucuya gönderilmez.</span>
         <button id="restore">Örnek veriyi yükle</button>
       </footer>
     </main>
-    <dialog aria-labelledby="dialog-title">
+    <dialog id="sheet" aria-labelledby="settings-title"></dialog>
+    <dialog id="modal" aria-labelledby="dialog-title">
       <form id="form" autocomplete="off" spellcheck="false">
         <div class="dialog-head">
           <h2 id="dialog-title"></h2>

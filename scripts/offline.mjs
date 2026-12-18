@@ -14,9 +14,8 @@ let css = await read('style.css');
 for (const [, path] of css.matchAll(/url\(\.\/(assets\/[\w.-]+\.woff2)\)/g)) {
   css = css.replace('./' + path, await uri(path, 'font/woff2'));
 }
-for (const art of ['mark', 'shield']) {
-  const path = 'assets/' + art + '.svg';
-  html = html.replaceAll('./' + path, await uri(path, 'image/svg+xml'));
+for (const [, path, ext] of html.matchAll(/(?:src|href)="\.\/(assets\/[\w.-]+\.(svg|webp))"/g)) {
+  html = html.replaceAll('./' + path, await uri(path, ext === 'svg' ? 'image/svg+xml' : 'image/webp'));
 }
 const scripts = await build({
   stdin: { contents: "import './app.js';", resolveDir: process.cwd() + '/studio' },
@@ -48,8 +47,11 @@ html = html
     `<meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">`,
   );
-if (!html.includes('Content-Security-Policy') || !html.includes('data:font/woff2') ||
-    /(?:src|href)="\.\/|url\(\.\//.test(html)) {
+if (
+  !html.includes('Content-Security-Policy') ||
+  !html.includes('data:font/woff2') ||
+  /(?:src|href)="\.\/|url\(\.\//.test(html)
+) {
   throw new Error('Offline build incomplete. Check the asset paths and HTML template.');
 }
 const license = await readFile('LICENSE', 'utf8');

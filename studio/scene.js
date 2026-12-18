@@ -1,59 +1,46 @@
-// The three transparent renders share one camera. Move them independently so
-// their registration and reflected light still line up when the stack closes.
-const hero = document.querySelector('#hero');
-const assembly = hero.querySelector('.assembly');
-const layers = [...assembly.querySelectorAll('img')];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-export const motionEnabled = () => !reduced.matches && !hero.classList.contains('paused');
-const canMove = () => motionEnabled() && !hero.classList.contains('out-of-view');
+export const motionEnabled = () => !reduced.matches;
 
-let frame;
-let response = [];
-function resetPosition() {
-  cancelAnimationFrame(frame);
-  assembly.style.rotate = '';
-  for (const layer of layers) layer.style.removeProperty('--drift');
-}
-function center() {
-  resetPosition();
-  for (const animation of response) animation.cancel();
-  response = [];
-}
+const easing = 'cubic-bezier(.22,.8,.28,1)';
 
-hero.addEventListener('pointermove', (event) => {
-  if (!finePointer.matches || !canMove()) return;
-  cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => {
-    const rect = hero.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - 0.5;
-    const y = (event.clientY - rect.top) / rect.height - 0.5;
-    assembly.style.rotate = `${-y} ${x} 0 ${Math.hypot(x, y) * 8}deg`;
-    layers.forEach((layer, i) => layer.style.setProperty('--drift', `${(i - 1) * x * 7}px`));
-  });
-});
-hero.addEventListener('pointerleave', resetPosition);
-document.querySelector('#motion').addEventListener('click', center);
-reduced.addEventListener('change', center);
-new IntersectionObserver(([entry]) => {
-  hero.classList.toggle('out-of-view', !entry.isIntersecting);
-  if (!entry.isIntersecting) center();
-}).observe(hero);
-
-export function signalSuccess() {
-  if (!canMove()) return;
-  for (const animation of response) animation.cancel();
-  response = layers.map((layer, i) =>
-    layer.animate(
-      [
-        { translate: '0 0' },
-        { translate: `0 ${(i - 1) * 9}%`, offset: 0.25 },
-        { translate: `0 ${(1 - i) * 2.4}%`, offset: 0.58 },
-        { translate: '0 0' },
-      ],
-      { duration: 850, easing: 'ease-in-out' },
-    ),
+export function signalImport() {
+  if (!motionEnabled()) return;
+  document.querySelector('.file-icon').animate(
+    [
+      { transform: 'translateY(8px) rotate(-9deg)', opacity: 0 },
+      { transform: 'translateY(-2px) rotate(2deg)', opacity: 1, offset: 0.65 },
+      { transform: 'none', opacity: 1 },
+    ],
+    { duration: 470, easing },
   );
+  // The map is capped at 48 segments, regardless of file size.
+  const segments = document.querySelectorAll('#protection-map i');
+  segments.forEach((segment, index) => {
+    segment.animate(
+      [
+        { scale: '1 .1', opacity: 0 },
+        { scale: '1 1', opacity: 1 },
+      ],
+      {
+        duration: 250,
+        delay: (index * 210) / segments.length,
+        fill: 'backwards',
+        easing,
+      },
+    );
+  });
+}
+
+// At export the two quotes briefly separate and close around the S again.
+export function signalExport() {
+  if (!motionEnabled()) return;
+  for (const quote of document.querySelectorAll('.brand-mark .quote')) {
+    const out = quote.classList.contains('opening') ? '-10px 5px' : '10px -5px';
+    quote.animate([{ translate: '0 0' }, { translate: out, offset: 0.38 }, { translate: '0 0' }], {
+      duration: 560,
+      easing: 'ease-in-out',
+    });
+  }
 }
 
 // Follow the user's finger only from the sheet header. The form itself can

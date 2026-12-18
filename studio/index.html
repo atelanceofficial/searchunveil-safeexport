@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -8,7 +8,7 @@
       content="CSV verilerinizi cihazınızda inceleyin, formül risklerini azaltın ve düzenlediğiniz tabloyu indirin."
     />
     <title>SafeExport · Atelance</title>
-    <link rel="icon" href="./assets/mark.svg" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./app.js"></script>
   </head>
@@ -16,7 +16,11 @@
     <header>
       <nav class="wrap" aria-label="Ana menü">
         <div class="brand">
-          <img width="38" height="38" src="./assets/mark.svg" alt="" />
+          <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+            <use href="./assets/mark.svg#safeexport-s" />
+            <use class="quote opening" href="./assets/mark.svg#opening-quote" />
+            <use class="quote closing" href="./assets/mark.svg#closing-quote" />
+          </svg>
           <div>
             <span class="brand-name">SafeExport</span>
             <span class="author" lang="en">By Atelance</span>
@@ -28,8 +32,8 @@
         <button id="help" class="quiet" aria-label="Kılavuz" title="Kullanım kılavuzu">
           <i data-icon="book-open"></i><span>Kılavuz</span>
         </button>
-        <button id="theme" class="icon" aria-label="Koyu temaya geç" title="Koyu temaya geç">
-          <i data-icon="moon"></i>
+        <button id="theme" class="icon" aria-label="Açık temaya geç" title="Açık temaya geç">
+          <i data-icon="sun"></i>
         </button>
         <a
           class="icon"
@@ -48,67 +52,15 @@
     <main class="wrap">
       <noscript>SafeExport’u kullanmak için bu sayfayı JavaScript etkin bir tarayıcıda açın.</noscript>
       <section id="hero">
-        <div class="art" aria-hidden="true">
-          <svg class="traces" viewBox="0 0 740 320" fill="none">
-            <defs>
-              <path
-                id="circuit-a"
-                d="M-24 228 118 134q11-7 24-2l72 28q14 6 26-2l98-63m76 86 142 56q14 5 25-2l174-115"
-              />
-              <path
-                id="circuit-b"
-                d="M90 -20 315 68q11 5 23-2L454-10M272 258l105-69 139-93q12-8 24-3l45 17q13 5 25-3L776-3"
-              />
-              <path id="circuit-c" d="M6 115 216 196q13 5 25-2l92-61m57 67 83 32q12 5 18 15l50 83" />
-            </defs>
-            <g class="leads">
-              <use href="#circuit-a" />
-              <use href="#circuit-b" />
-              <use href="#circuit-c" />
-              <path
-                d="m66 285 104-69q15-10 30-4l160 62q14 5 25-2l157-104q12-8 24-3l175 68M158 0l373 145q13 5 24-2L770 1"
-              />
-              <path
-                stroke-dasharray="3 5"
-                d="M86 216 421 -6m-88 347L698 99M0 42l721 281M116 305l150-99 95-62M453 26l292 114"
-              />
-            </g>
-            <g class="pulses">
-              <use href="#circuit-a" />
-              <use href="#circuit-b" />
-              <use href="#circuit-c" />
-            </g>
-            <g class="vias">
-              <circle cx="214" cy="160" r="3" />
-              <circle cx="581" cy="235" r="3" />
-              <circle cx="540" cy="93" r="3" />
-              <circle cx="272" cy="258" r="3" />
-              <circle cx="170" cy="216" r="3" />
-            </g>
-            <path
-              class="registration"
-              d="M155 69h10m-5-5v10m443 104h10m-5-5v10M299 289h10m-5-5v10M475 46h10m-5-5v10"
-            />
-          </svg>
-          <div class="assembly">
-            <div class="shadow"></div>
-            <img class="base" src="./assets/base.webp" alt="" width="1200" height="930" />
-            <img class="core" src="./assets/core.webp" alt="" width="1200" height="930" />
-            <img class="shield" src="./assets/shield.webp" alt="" width="1200" height="930" />
-          </div>
-        </div>
         <div class="intro">
-          <h1>
-            Güvenli <span>dışa aktarım<span class="period">.</span></span>
-          </h1>
-          <p>
-            Hassas sütunları maskeleyin, riskli hücreleri inceleyin ve CSV dosyanızı paylaşmaya hazırlayın.
-          </p>
-          <div class="actions">
-            <button class="primary" id="open"><i data-icon="upload"></i>Dosya yükle</button>
-            <button id="paste"><i data-icon="clipboard-paste"></i>Veri yapıştır</button>
-            <span>veya dosyayı sürükleyin</span>
-          </div>
+          <h1>Güvenli dışa aktarım<span class="period">.</span></h1>
+          <p>CSV verilerinizi inceleyin ve hassas sütunları maskeleyin.</p>
+        </div>
+        <div class="actions">
+          <button class="primary" id="open"><i data-icon="upload"></i>Dosya yükle</button>
+          <button id="paste">
+            <i data-icon="clipboard-paste"></i>Veri yapıştır<kbd aria-hidden="true">Ctrl V</kbd>
+          </button>
         </div>
         <input
           type="file"
@@ -116,18 +68,31 @@
           accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
           hidden
         />
-        <button id="motion" class="icon" title="Animasyonu duraklat" aria-label="Animasyonu duraklat">
-          <i data-icon="pause"></i>
-        </button>
       </section>
       <div class="workspace">
         <section class="panel preview" id="preview" aria-label="Veri önizleme">
           <div class="toolbar">
-            <svg class="file-icon" aria-hidden="true" viewBox="0 0 36 42" fill="none">
-              <path class="paper" d="M6 1.5h15.6L33 13v23a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V5.5a4 4 0 0 1 4-4Z" />
-              <path class="fold" d="M21.5 1.5v8a3.5 3.5 0 0 0 3.5 3.5h8Z" />
-              <rect x="8.5" y="18.5" width="18" height="14" rx="2" fill="currentColor" />
-              <path stroke="white" stroke-width="1.35" d="M14.5 18v15m-6-9.5h18m-18 4.5h18" />
+            <svg class="file-icon" aria-hidden="true" viewBox="0 0 40 46" fill="none">
+              <defs>
+                <linearGradient id="page-face" x1="0" y1="0" x2="0.4" y2="1">
+                  <stop stop-color="#fafafa" />
+                  <stop offset="1" stop-color="#b6bac6" />
+                </linearGradient>
+                <linearGradient id="tab-face" x1="0" y1="0" x2="0" y2="1">
+                  <stop stop-color="#ff974d" />
+                  <stop offset="1" stop-color="#f75215" />
+                </linearGradient>
+              </defs>
+              <path
+                fill="url(#page-face)"
+                stroke="#838588"
+                stroke-width=".6"
+                d="M11 1H26L38 13V40Q38 45 33 45H11Q6 45 6 40V6Q6 1 11 1Z"
+              />
+              <path fill="#9799a2" d="M26 1V10Q26 14 30 14H38V13Z" />
+              <path fill="#fff" d="M26 1V9Q26 13 30 13H38Z" />
+              <rect y="18" width="34" height="20" rx="4.5" fill="url(#tab-face)" />
+              <text id="source-format" x="17" y="32.2" text-anchor="middle" fill="#371305">CSV</text>
             </svg>
             <div class="file-info">
               <div>
@@ -137,6 +102,14 @@
               <p id="stats"></p>
             </div>
             <div class="space"></div>
+            <div id="views" role="group" aria-label="Önizleme biçimi">
+              <button id="table-mode" aria-pressed="true" aria-controls="table-scroll">
+                <i data-icon="table-2"></i>Tablo
+              </button>
+              <button id="csv-mode" aria-pressed="false" aria-controls="csv-view">
+                <i data-icon="code-xml"></i>CSV
+              </button>
+            </div>
             <button
               id="undo"
               class="icon"
@@ -146,17 +119,48 @@
             >
               <i data-icon="undo-2"></i>
             </button>
-            <button id="find" class="icon" title="Tabloda ara" aria-label="Tabloda ara" aria-expanded="false">
+            <button
+              id="find"
+              class="icon"
+              title="Tabloda ara (/)"
+              aria-label="Tabloda ara"
+              aria-keyshortcuts="/"
+              aria-expanded="false"
+              aria-controls="query"
+            >
               <i data-icon="search"></i>
             </button>
             <button id="columns" class="icon" title="Sütunları yönet" aria-label="Sütunları yönet">
-              <i data-icon="columns-3"></i>
+              <i data-icon="columns-3"></i><span>Sütunlar</span>
             </button>
-            <button id="expand" class="icon" title="Tabloyu genişlet" aria-label="Tabloyu genişlet">
+            <button
+              id="expand"
+              class="icon"
+              title="Tabloyu genişlet"
+              aria-label="Tabloyu genişlet"
+              aria-expanded="false"
+            >
               <i data-icon="maximize-2"></i>
             </button>
           </div>
+          <div class="review"></div>
           <button id="changes" hidden></button>
+          <div id="csv-view" hidden>
+            <pre class="csv-data" tabindex="0" role="region" aria-label="CSV çıktısı"></pre>
+            <div class="csv-foot">
+              <span>Arama ve sayfalama çıktıyı etkilemez.</span>
+              <button
+                id="wrap-csv"
+                class="icon"
+                aria-pressed="false"
+                aria-label="Uzun satırları ekrana sığdır"
+                title="Uzun satırları ekrana sığdır"
+              >
+                <i data-icon="wrap-text"></i>
+              </button>
+              <button id="select-csv" class="quiet">Tümünü seç</button>
+            </div>
+          </div>
           <div id="filters" hidden>
             <input
               id="query"
@@ -204,14 +208,14 @@
           <div class="input">
             <input id="name" maxlength="120" autocomplete="off" spellcheck="false" /><span>.csv</span>
           </div>
-          <label for="separator">Sütun ayırıcı</label>
-          <div class="select">
-            <select id="separator">
-              <option value=",">Virgül (,)</option>
-              <option value=";">Noktalı virgül (&#59;)</option>
-              <option value="tab">Sekme (Tab)</option></select
-            ><i data-icon="chevron-down"></i>
-          </div>
+          <fieldset id="separator">
+            <legend>Sütun ayırıcı</legend>
+            <div class="delimiters">
+              <label><input type="radio" name="delimiter" value="," checked /><span>Virgül</span></label>
+              <label><input type="radio" name="delimiter" value=";" /><span>Noktalı virgül</span></label>
+              <label><input type="radio" name="delimiter" value="tab" /><span>Sekme</span></label>
+            </div>
+          </fieldset>
           <div class="switch">
             <label for="bom">UTF-8 BOM</label>
             <button type="button" id="bomInfo" class="icon" aria-label="UTF-8 BOM nedir?">
@@ -219,10 +223,12 @@
             </button>
             <input id="bom" type="checkbox" role="switch" checked />
           </div>
+          <p class="bom-tip">Excel’in Türkçe karakterleri tanımasına yardımcı olur.</p>
           <button id="report">
             <i data-icon="shield-check"></i>
-            <span><strong>Formül koruması aktif</strong><span id="summary"></span></span>
+            <span><strong>Formül koruması</strong><span id="summary"></span></span>
             <i data-icon="chevron-right"></i>
+            <span id="protection-map" aria-hidden="true"></span>
           </button>
           <div class="export">
             <button class="primary" id="download"><i data-icon="download"></i>CSV indir</button>

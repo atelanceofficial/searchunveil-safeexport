@@ -9,13 +9,13 @@ async function uri(path, type) {
   return 'data:' + type + ';base64,' + (await readFile('studio/' + path)).toString('base64');
 }
 
-let html = await read('index.html');
+let html = (await read('index.html')).replaceAll('./assets/mark.svg#', '#icon-');
 let css = await read('style.css');
 for (const [, path] of css.matchAll(/url\(\.\/(assets\/[\w.-]+\.woff2)\)/g)) {
   css = css.replace('./' + path, await uri(path, 'font/woff2'));
 }
-for (const [, path, ext] of html.matchAll(/(?:src|href)="\.\/(assets\/[\w.-]+\.(svg|webp))"/g)) {
-  html = html.replaceAll('./' + path, await uri(path, ext === 'svg' ? 'image/svg+xml' : 'image/webp'));
+for (const [, path] of html.matchAll(/(?:src|href)="\.\/(assets\/[\w.-]+\.svg)"/g)) {
+  html = html.replaceAll('./' + path, await uri(path, 'image/svg+xml'));
 }
 const scripts = await build({
   stdin: { contents: "import './app.js';", resolveDir: process.cwd() + '/studio' },
@@ -26,7 +26,7 @@ const scripts = await build({
   define: { OFFLINE: 'true' },
 });
 const sprites = await Promise.all(
-  ['icons', 'sources'].map(async (name) =>
+  ['icons', 'sources', 'mark'].map(async (name) =>
     (await read('assets/' + name + '.svg'))
       .replaceAll(' id="', ' id="icon-')
       .replaceAll('url(#', 'url(#icon-')
@@ -34,7 +34,7 @@ const sprites = await Promise.all(
   ),
 );
 const licenses = await Promise.all(
-  ['Inter', 'Lucide'].map((name) => read('assets/' + name + '-LICENSE.txt')),
+  ['Inter', 'SpaceGrotesk', 'Lucide'].map((name) => read('assets/' + name + '-LICENSE.txt')),
 );
 const hash = createHash('sha256').update(scripts.outputFiles[0].text).digest('base64');
 html = html

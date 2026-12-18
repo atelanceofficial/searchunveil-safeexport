@@ -1,5 +1,6 @@
-import { enableSheetDrag, motionEnabled, signalSuccess } from './scene.js';
-import { formatCsv, needsFormulaGuard } from '../dist/format.js';
+import { enableSheetDrag, motionEnabled, signalExport, signalImport } from './scene.js';
+import { formatCsv, formatCsvLines, needsFormulaGuard } from '../dist/format.js';
+import { renderCsv, selectCsv } from './viewer.js';
 import { decodeFile, MAX_BYTES, parseTable } from './import.js';
 import { project } from './projection.js';
 import { sample } from './sample.js';
@@ -51,7 +52,7 @@ function notify(message) {
 }
 
 function confirmExport(button, message) {
-  signalSuccess();
+  signalExport();
   notify(message);
   const original = button.querySelector('svg');
   if (original.classList.contains('success')) return;
@@ -67,6 +68,11 @@ const content = $('#content');
 const compact = matchMedia('(max-width: 920px)');
 const settings = $('.settings');
 const actions = $('.export');
+const preview = $('#preview');
+const modes = $('#views');
+const csvView = $('#csv-view');
+const output = $('#csv-view pre');
+const review = $('.review');
 const scroller = $('.scroll');
 const step = $('#step');
 const frame = scroller.parentNode;
@@ -77,11 +83,12 @@ enableSheetDrag(sheet);
 function layout() {
   if (compact.matches) {
     sheet.append(settings);
-    $('#changes').before($('#report'));
+    review.append(modes, $('#report'));
     if (!sheet.open) $('.dock').append(actions);
   } else {
     if (sheet.open) sheet.close();
     $('.workspace').append(settings);
+    $('#undo').before(modes);
     $('#raw').before($('#report'), actions);
   }
 }
@@ -165,20 +172,16 @@ dialog.addEventListener('close', () => {
 
 function sizePreview() {
   scroller.style.removeProperty('--row');
-  if (!compact.matches) return 7;
+  const style = getComputedStyle(document.documentElement);
+  if (!compact.matches) return Number(style.getPropertyValue('--page-size'));
   // Account for wrapped copy, the fixed dock and the phone's safe areas.
   // Scroll short screens instead of shrinking touch targets below three rows.
-  const style = getComputedStyle(document.documentElement);
   const row = parseFloat(style.getPropertyValue('--row'));
   const head = parseFloat(style.getPropertyValue('--head'));
-  const fixed =
-    $('.workspace').offsetTop +
-    $('.toolbar').offsetHeight +
-    $('#report').offsetHeight +
-    head +
-    $('.pager').offsetHeight +
-    $('.dock').offsetHeight;
-  const room = innerHeight - fixed - 16;
+  const foot = parseFloat(style.getPropertyValue('--foot'));
+  const height = innerHeight - $('.workspace').offsetTop - $('.dock').offsetHeight - 16;
+  preview.style.setProperty('--preview-height', Math.max(300, height) + 'px');
+  const room = height - $('.toolbar').offsetHeight - review.offsetHeight - head - foot;
   const count = Math.max(3, Math.min(7, Math.floor(room / row)));
   // Use a partial row's worth of spare space for more generous touch targets.
   if (room > count * row && room < (count + 1) * row)
@@ -202,7 +205,7 @@ const number = (value) => value.toLocaleString('tr-TR');
 const brands = new Set(sample.slice(1).map((row) => row[0]));
 const query = $('#query');
 let source, rows, indices, columns, masked, unique, hasHeaders, isExample, baseName, history;
-let csv, blob, protectedRows, protectedCount, results, page, onlyProtected;
+let csv, headerLength, blob, protectedRows, protectedCount, results, page, onlyProtected;
 let searchCache, searchTimer, inputBytes;
 let numeric;
 const sizeOf = (value) => new TextEncoder().encode(value).length;
@@ -210,6 +213,7 @@ const sizeOf = (value) => new TextEncoder().encode(value).length;
 function load(data, name, example = false, bytes = 0) {
   inputBytes = bytes;
   if (document.body.classList.contains('expanded')) $('#expand').click();
+  if (!csvView.hidden) switchView(false);
   source = data;
   frame.classList.toggle('long-index', source.length > 999);
   masked = new Set();
@@ -222,17 +226,18 @@ function load(data, name, example = false, bytes = 0) {
   $('#sample').hidden = !example;
   $('#source').textContent = name;
   $('#source').title = name;
+  $('#source-format').textContent = name.split('.').pop().toUpperCase();
   resetOptions();
   clearFilters();
   updateOutput();
   scroller.scrollLeft = 0;
-  if (!example) signalSuccess();
+  if (!example) signalImport();
 }
 
 function resetOptions() {
   $('#name').value = baseName + '-guvenli';
   $('#bom').checked = true;
-  $('#separator').value = ',';
+  $('#separator input').checked = true;
 }
 
 function updateOutput() {
@@ -258,6 +263,7 @@ function updateOutput() {
   $('#summary').textContent = protectedCount
     ? number(protectedCount) + ' hücre korundu'
     : 'Riskli ön ek bulunamadı';
+  drawProtectionMap();
   $('#undo').hidden = !history.length;
   if (!protectedCount || (hasHeaders && protectedRows.size === 1 && protectedRows.has(0)))
     onlyProtected = false;
@@ -265,11 +271,17 @@ function updateOutput() {
 }
 
 function serialize() {
-  csv = formatCsv(rows, {
-    delimiter: $('#separator').value === 'tab' ? '\t' : $('#separator').value,
-    byteOrderMark: $('#bom').checked,
-  });
+  const separator = $('#separator :checked').value;
+  const lines = Array.from(
+    formatCsvLines(rows, {
+      delimiter: separator === 'tab' ? '\t' : separator,
+      byteOrderMark: $('#bom').checked,
+    }),
+  );
+  headerLength = hasHeaders ? lines[0].length : 0;
+  csv = lines.join('');
   blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  if (!csvView.hidden) renderCsv(output, csv, headerLength);
   const unit = blob.size < 1024 ? 0 : blob.size < 1024 ** 2 ? 1 : 2;
   const size = number(Math.ceil((blob.size / 1024 ** unit) * 10) / 10) + ' ' + ['B', 'KB', 'MB'][unit];
   const count = rows.length - Number(hasHeaders);
@@ -277,6 +289,56 @@ function serialize() {
   $('#stats').replaceChildren(...details.map((value, i) => element('span', i ? '•  ' + value : value)));
   $('#stats').title = details.join(' • ');
 }
+
+// Every segment covers the same slice of the exported records, including the header.
+function drawProtectionMap() {
+  const count = Math.min(48, rows.length);
+  const slices = Array.from({ length: count }, () => element('i'));
+  for (const i of protectedRows) {
+    slices[Math.floor((i * count) / rows.length)].className = 'protected';
+  }
+  $('#protection-map').replaceChildren(...slices);
+  $('#report').title = protectedCount
+    ? 'Turuncu işaretler korunan hücrelerin çıktıdaki konumunu gösterir. Raporu aç'
+    : 'Formül koruması hakkında bilgi al';
+}
+
+function updateExpandLabel() {
+  const expanded = document.body.classList.contains('expanded');
+  const label = (csvView.hidden ? 'Tabloyu' : 'CSV’yi') + (expanded ? ' küçült' : ' genişlet');
+  setIcon($('#expand'), expanded ? 'minimize-2' : 'maximize-2', label);
+  $('#expand').setAttribute('aria-expanded', String(expanded));
+}
+
+function switchView(showCsv) {
+  if (showCsv === !csvView.hidden) return;
+  preview.classList.toggle('is-csv', showCsv);
+  csvView.hidden = !showCsv;
+  $('#table-mode').setAttribute('aria-pressed', String(!showCsv));
+  $('#csv-mode').setAttribute('aria-pressed', String(showCsv));
+  updateExpandLabel();
+  if (showCsv) renderCsv(output, csv, headerLength);
+  else output.replaceChildren();
+  $('#find').setAttribute('aria-expanded', String(!showCsv && !query.hidden));
+  if (showCsv) output.scrollTop = output.scrollLeft = 0;
+  if (motionEnabled()) {
+    const target = showCsv ? csvView : frame;
+    target.animate(
+      [
+        { opacity: 0.45, translate: '0 5px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { duration: 250, easing: 'cubic-bezier(.22,.8,.28,1)' },
+    );
+  }
+}
+$('#table-mode').onclick = () => switchView(false);
+$('#csv-mode').onclick = () => switchView(true);
+$('#select-csv').onclick = () => selectCsv(output);
+$('#wrap-csv').onclick = () => {
+  const wrap = output.classList.toggle('wrap-lines');
+  $('#wrap-csv').setAttribute('aria-pressed', String(wrap));
+};
 
 function clearFilters() {
   onlyProtected = false;
@@ -298,7 +360,7 @@ function filterRows() {
     }
     results.push(i);
   }
-  $('#find').setAttribute('aria-expanded', String(!query.hidden));
+  $('#find').setAttribute('aria-expanded', String(csvView.hidden && !query.hidden));
   $('#guardFilter').hidden = !onlyProtected;
   $('#filters').hidden = !onlyProtected && query.hidden;
   renderPage(page);
@@ -522,6 +584,7 @@ $('#report').onclick = () => {
   );
   if (protectedRows.size > Number(hasHeaders && protectedRows.has(0))) {
     modal('Formül koruması', items, 'Korunan satırları göster', () => {
+      if (!csvView.hidden) switchView(false);
       clearFilters();
       onlyProtected = true;
       filterRows();
@@ -529,12 +592,19 @@ $('#report').onclick = () => {
   } else modal('Formül koruması', items);
 };
 
+function showSearch() {
+  if (!csvView.hidden) switchView(false);
+  query.hidden = false;
+  filterRows();
+  query.focus();
+  query.select();
+}
 $('#find').onclick = () => {
-  query.hidden = !query.hidden;
-  if (query.hidden) query.value = '';
+  if (!csvView.hidden || query.hidden) return showSearch();
+  query.hidden = true;
+  query.value = '';
   page = 0;
   filterRows();
-  if (!query.hidden) query.focus();
 };
 query.oninput = () => {
   page = 0;
@@ -585,12 +655,17 @@ $('#expand').onclick = () => {
   if (on) scroller.style.removeProperty('--row');
   pageSize = on ? 50 : sizePreview();
   renderPage(Math.floor(position / pageSize));
-  setIcon($('#expand'), on ? 'minimize-2' : 'maximize-2', on ? 'Tabloyu küçült' : 'Tabloyu genişlet');
+  updateExpandLabel();
   for (const other of document.querySelectorAll('header,#hero,.settings,.dock,footer')) other.inert = on;
 };
 document.addEventListener('keydown', (event) => {
-  if (!dialog.open && !sheet.open && event.key === 'Escape') {
-    if (!$('#filters').hidden) $('#clear').click();
+  if (dialog.open || sheet.open || event.defaultPrevented || event.isComposing) return;
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditing(event)) {
+    event.preventDefault();
+    showSearch();
+  }
+  if (event.key === 'Escape') {
+    if (csvView.hidden && !$('#filters').hidden) $('#clear').click();
     else if (document.body.classList.contains('expanded')) $('#expand').click();
   }
 });
@@ -612,14 +687,15 @@ $('#bomInfo').onclick = (event) => {
 };
 
 function rawPreview(title = 'CSV önizleme') {
-  const area = element('textarea');
-  area.readOnly = true;
+  const area = element('pre');
+  area.tabIndex = 0;
+  area.className = 'csv-data';
+  area.setAttribute('role', 'region');
   area.setAttribute('aria-label', 'CSV içeriği');
-  area.value = csv;
-  area.wrap = 'off';
+  renderCsv(area, csv, headerLength);
   const select = element('button', 'Tümünü seç');
   select.type = 'button';
-  select.onclick = () => area.select();
+  select.onclick = () => selectCsv(area);
   modal(title, [
     element('p', 'Seçili sütunlardaki tüm satırlar dahil edilir. Arama ve sayfalama çıktıyı değiştirmez.'),
     area,
@@ -690,6 +766,21 @@ function importDialog(text = '', name = 'veri.csv', issue = '') {
     $('#error').textContent = issue;
   }
 }
+function isEditing(event) {
+  return event.target.closest?.('input, textarea, select, [contenteditable]');
+}
+// Only use text passed with a user-initiated paste. Let editable fields
+// handle their own clipboard content and confirm before replacing any data.
+document.addEventListener('paste', (event) => {
+  if (dialog.open || sheet.open || event.defaultPrevented || isEditing(event)) return;
+  const value = event.clipboardData?.getData('text/plain');
+  if (!value) return;
+  event.preventDefault();
+  if (value.length > MAX_BYTES || sizeOf(value) > MAX_BYTES)
+    return importDialog('', 'veri.csv', 'En fazla 5 MB veri açılabilir.');
+  importDialog(value);
+});
+if (/Mac|iPhone|iPad/.test(navigator.platform)) $('#paste kbd').textContent = '⌘ V';
 $('#paste').onclick = () => importDialog();
 $('#open').onclick = () => $('#file').click();
 async function openFile(file) {
@@ -759,7 +850,7 @@ $('#help').onclick = () =>
     element('h3', '3. Çıktıyı kontrol edin'),
     element(
       'p',
-      'Satır sayacına dokunarak bir sayfaya atlayabilirsiniz. Arama yalnızca görünümü filtreler. CSV önizlemede tüm çıktıyı inceleyin. Excel sütunları ayırmıyorsa noktalı virgülü deneyin.',
+      'Büyüteçle veya / tuşuyla tabloda arama yapın. Arama yalnızca görünümü filtreler. CSV sekmesinde tüm çıktıyı inceleyin. Excel sütunları ayırmıyorsa noktalı virgülü deneyin.',
     ),
     element(
       'p',
@@ -778,10 +869,6 @@ $('#theme').onclick = () => {
   const { x, y, width, height } = $('#theme').getBoundingClientRect();
   document.documentElement.style.setProperty('--origin', `${x + width / 2}px ${y + height / 2}px`);
   document.startViewTransition(toggleTheme);
-};
-$('#motion').onclick = () => {
-  const paused = $('#hero').classList.toggle('paused');
-  setIcon($('#motion'), paused ? 'play' : 'pause', paused ? 'Animasyonu oynat' : 'Animasyonu duraklat');
 };
 function loadExample() {
   load(structuredClone(sample), 'trafik-raporu.csv', true, sizeOf(formatCsv(sample)));

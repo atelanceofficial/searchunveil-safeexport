@@ -15,7 +15,7 @@ It handles special characters, preserves the intended table structure and helps 
 
 ![SafeExport Studio in Turkish with a sample traffic report and two guarded cells](docs/studio.png)
 
-Open **SafeExport.html** in a current browser if you already have a trusted build. The single-file edition contains the UI, fonts, artwork and formatter. It works offline.
+Open **SafeExport.html** in a current browser if you already have a trusted build. The single-file edition contains the UI, fonts, icons and formatter. It works offline.
 
 To build it from this repository, install Node.js 22 or later, then run these commands in the project folder.
 
@@ -26,11 +26,11 @@ npm run offline
 
 Open `dist/SafeExport.html`. Alternatively, run `npm start` and visit [the local preview](http://127.0.0.1:3000). The preview server serves static assets. The app processes files in the browser, without analytics, persistent storage or an upload endpoint.
 
-- Drop a UTF-8 CSV, TSV or TXT file, paste tabular data or explore the sample report. Check the parsed columns. If detection is ambiguous, choose the source separator manually in the paste dialog.
+- Drop a UTF-8 CSV, TSV or TXT file, paste tabular data or explore the sample report. Press **Ctrl+V** or **⌘V** outside a field to review a paste before replacing the table. If detection is ambiguous, choose the source separator manually in the paste dialog.
 - Edit cells, undo edits, inspect flagged rows, omit or mask columns and optionally keep the first occurrence of each identical projected row. **Check the header setting before masking.** The first row of multirow input defaults to a header and stays visible. Masking replaces nonempty data values with `[GİZLİ]`.
-- Choose the output delimiter and UTF-8 BOM setting, then inspect the CSV, copy or download. Search, pagination and the guarded-row filter change only the view.
+- Switch between **Tablo** and **CSV** to inspect the output while choosing a delimiter or toggling the UTF-8 BOM. Wrap long lines for reading on small screens. Search with **/**. Wrapping, search, pagination and the guarded-row filter affect only the view. Copy and download include the entire export.
 - In the [phone layout](docs/mobile.png), swipe across columns or use the arrow in the table corner. Open **Ayarlar** in the bottom bar to change the filename and export options. Drag the panel down to close it. The download and copy actions stay within reach.
-- The Turkish UI supports light and dark themes, a motion pause button and the system reduced motion preference.
+- The Turkish UI supports light and dark themes. Transitions and brief import and export animations respect the system reduced motion preference.
 
 The Studio accepts rectangular tables up to 5 MiB, 50,001 rows including the header, 256 columns and 250,000 cells in total. Imported fields stay strings, including negative numbers. Automatic delimiter detection is heuristic. Recheck the output before sharing. The source file stays unchanged and edits are lost on reload.
 
@@ -159,7 +159,7 @@ This reduces formula-injection risk. It cannot guarantee safety across spreadshe
 
 ## Scope and license
 
-The Studio, importer and local server in this repository are standalone implementations. No license to any other SearchUnveil components is granted. Inter is distributed under the [SIL Open Font License](studio/assets/Inter-LICENSE.txt). Lucide icons are covered by the [included notices](studio/assets/Lucide-LICENSE.txt). Names and logos in the fictional traffic report identify example sources and belong to their respective owners.
+The Studio, importer and local server in this repository are standalone implementations. No license to any other SearchUnveil components is granted. [Inter](studio/assets/Inter-LICENSE.txt) and [Space Grotesk](studio/assets/SpaceGrotesk-LICENSE.txt) are distributed under the SIL Open Font License. Lucide icons are covered by the [included notices](studio/assets/Lucide-LICENSE.txt). Names and logos in the fictional traffic report identify example sources and belong to their respective owners.
 
 This standalone distribution is licensed under the [Apache License, Version 2.0](LICENSE). No trademark rights are granted. The original formatter is from [SearchUnveil](https://github.com/atelanceofficial/searchunveil-seo/blob/main/packages/core/src/csv/format.ts) by Atelance.
 

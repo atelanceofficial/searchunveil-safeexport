@@ -134,7 +134,10 @@ export async function testCapacity(page) {
   await page.waitForSelector('#modal[open]');
   assert.equal(await page.evaluate(() => window.disk.aborted && !window.disk.closed), true);
   assert.match(await text('#content'), /yeterli alan yok/);
-  await click('#confirm');
+  assert.equal(await text('#confirm'), 'CSV indir');
+  const [retry] = await Promise.all([page.waitForEvent('download'), click('#confirm')]);
+  assert.equal((await readFile(await retry.path(), 'utf8')) === expected, true);
+  assert.equal(retry.suggestedFilename(), written.suggestedName);
   assert.equal(await text('#source'), 'büyük.csv');
   await page.evaluate(() => {
     window.outputMode = '';

@@ -241,6 +241,35 @@ test('an unclosed quote spanning many windows fails without reloading the whole 
   await assert.rejects(openTable({ file }), /2\. satırda kapanmayan/);
 });
 
+test('a short read never silently commits an incomplete table or file', async () => {
+  const input = new Blob(['A,B\n1,2\n3,4\n']);
+  let truncated = true;
+  const file = {
+    size: input.size,
+    slice(start, end) {
+      return input.slice(start, truncated && end === input.size ? end - 1 : end);
+    },
+  };
+  await assert.rejects(openTable({ file }, { size: 4 }), { name: 'NotReadableError' });
+  truncated = false;
+  const table = await openTable({ file }, { size: 4 });
+  truncated = true;
+  const events = [];
+  const sink = {
+    write() {
+      events.push('write');
+    },
+    close() {
+      events.push('close');
+    },
+    abort() {
+      events.push('abort');
+    },
+  };
+  await assert.rejects(writeCsv(table, {}, sink), { name: 'NotReadableError' });
+  assert.deepEqual(events, ['write', 'write', 'abort']);
+});
+
 test('an edit updates a projected duplicate even when its original equals the header', async () => {
   const file = new Blob(['Kod,Ad\nKod,Ad\n2,A\n2,B\n2,A\n']);
   let table = await openTable({ file }, { size: 3 });

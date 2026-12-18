@@ -35,6 +35,7 @@ SafeExport dosya boyutuna, satır, sütun veya hücre sayısına sabit bir üst 
 - Geniş tablolarda sütun aralığına dokunarak istediğiniz sütuna gidin. **CSV** görünümünde bölüm numarasına dokunarak bölümler arasında geçiş yapın.
 - **Bölümü seç** yalnızca ekrandaki bölümü seçer. **CSV indir** ve kopyala düğmeleri tüm çıktıyı kapsar.
 - Tarayıcınız destekliyorsa **Diske kaydet…** ile büyük çıktıyı doğrudan dosyaya yazabilirsiniz. Telefonda bu seçenek **Ayarlar** panelindedir. Kaynağı korumak için yeni bir dosya adı seçin.
+- Yazma izni veya depolama kotası nedeniyle kayıt başarısız olursa hata penceresinden **CSV indir** seçeneğini kullanabilirsiniz. Açık tablo ve yaptığınız düzenlemeler korunur.
 - En uzun kayıt, dosya dizini ve düzenlemeler için yeterli bellek gerekir. Tekrarları ayıklamak ek tarama gerektirebilir. Pano ve normal indirme işlemlerinin kapasitesi tarayıcıya, belleğe ve boş alana bağlıdır.
 
 ## Dikkat edilecekler

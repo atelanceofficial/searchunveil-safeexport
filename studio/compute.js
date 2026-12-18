@@ -59,7 +59,7 @@ export async function compute(action, args, context = {}) {
           } else if (data.progress) {
             progress?.(...data.progress);
           } else if (data.error) {
-            reject(new Error(data.error));
+            reject(Object.assign(new Error(data.error), { name: data.name || 'Error' }));
           } else {
             if (data.result?.blocks) data.result.file = file;
             resolve(data.result);

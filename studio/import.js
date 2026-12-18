@@ -108,6 +108,21 @@ export function parseTable(input, delimiter = 'auto') {
   return readRows(text, chooseDelimiter(text, delimiter));
 }
 
+// Missing bytes could otherwise look like a valid final cell, or move edits
+// and masking to a different record on a later pass.
+function sourceChanged() {
+  return new DOMException(
+    'Kaynak dosya eksik okundu veya değişti. Dosyayı yeniden açın.',
+    'NotReadableError',
+  );
+}
+
+async function readRange(file, start, end) {
+  const bytes = await file.slice(start, end).arrayBuffer();
+  if (bytes.byteLength !== end - start) throw sourceChanged();
+  return bytes;
+}
+
 // Scan structural ASCII bytes before decoding. Even a split multibyte code
 // point stays intact. A pair of escaped quotes toggles the state twice,
 // including when the second quote is at the start of the next read.
@@ -118,7 +133,7 @@ async function* records(file, size, progress, signal) {
   let tail;
   for (let pos = 0; pos < file.size; pos += size) {
     signal?.throwIfAborted();
-    const bytes = new Uint8Array(await file.slice(pos, pos + size).arrayBuffer());
+    const bytes = new Uint8Array(await readRange(file, pos, Math.min(file.size, pos + size)));
     signal?.throwIfAborted();
     const last = pos + bytes.length === file.size;
     let boundary = pendingCR && bytes[0] !== 10 ? 0 : -1;
@@ -151,7 +166,7 @@ async function* records(file, size, progress, signal) {
       } else if (start !== pos) {
         // Only unusually long records need a second read. This keeps at most
         // one incomplete window while searching for the next record boundary.
-        buffer = await file.slice(start, end).arrayBuffer();
+        buffer = await readRange(file, start, end);
         signal?.throwIfAborted();
       }
       yield { start, end, text: decodeFile(buffer, start === 0) };
@@ -184,6 +199,10 @@ export async function* fileBlocks(file, delimiter = 'auto', { size = READ_SIZE, 
 
 export async function readBlock(file, block, delimiter, width) {
   const { start, end, first } = block;
-  const buffer = await file.slice(start, end).arrayBuffer();
-  return readRows(decodeFile(buffer, start === 0), delimiter, { first, width });
+  const buffer = await readRange(file, start, end);
+  const text = decodeFile(buffer, start === 0);
+  checkText(text);
+  const rows = readRows(text, delimiter, { first, width });
+  if (block.length !== undefined && rows.length !== block.length) throw sourceChanged();
+  return rows;
 }

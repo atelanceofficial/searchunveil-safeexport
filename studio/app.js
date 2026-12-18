@@ -225,20 +225,14 @@ let pageRequest = 0,
   columnStart = 0;
 const columnWindow = 64;
 
-function presentError(error, fallback) {
+function presentError(error) {
   if (error.name === 'AbortError') return;
   const errors = {
     NotReadableError:
       'Kaynak okunamıyor. Dosyanın taşınmadığından veya değiştirilmediğinden emin olup yeniden açın.',
     NotFoundError: 'Dosyaya erişilemiyor. Dosyanın konumunu kontrol edip yeniden seçin.',
-    QuotaExceededError: 'Kaydetmek için yeterli alan yok. Diskte yer açın veya başka bir konum seçin.',
-    NotAllowedError:
-      'Dosyaya yazma izni verilmedi. Farklı bir konum seçin veya CSV indir düğmesini kullanın.',
-    SecurityError: 'Tarayıcı burada diske doğrudan yazmaya izin vermiyor. CSV indir düğmesini kullanın.',
-    NoModificationAllowedError:
-      'Dosya başka bir uygulamada açık olabilir. Yeni bir dosya adı seçip tekrar deneyin.',
   };
-  const message = errors[error.name] || fallback || error.message || 'İşlem tamamlanamadı.';
+  const message = errors[error.name] || error.message || 'İşlem tamamlanamadı.';
   if (dialog.open) {
     $('#error').textContent = message;
     $('#error').hidden = false;
@@ -939,6 +933,32 @@ $('#download').onclick = async () => {
   }
 };
 
+function offerDownload(error) {
+  if (error.name === 'AbortError') return;
+  if (error.name === 'NotReadableError' || error.name === 'NotFoundError') return presentError(error);
+  const reasons = {
+    QuotaExceededError:
+      'Seçilen konumda yeterli alan yok veya tarayıcının depolama kotası doldu. Başka bir konum deneyebilirsiniz.',
+    SecurityError: 'Tarayıcı burada doğrudan dosyaya yazmaya izin vermiyor.',
+    NotAllowedError: 'Seçilen dosyaya yazma izni verilmedi.',
+    NoModificationAllowedError:
+      'Dosya başka bir uygulamada açık olabilir. Farklı bir adla kaydetmeyi deneyin.',
+  };
+  const reason = reasons[error.name] || 'Dosya yazılamadı. Yazma iznini ve boş alanı kontrol edin.';
+  modal(
+    'Dosya kaydedilemedi',
+    [
+      element('p', reason),
+      element('p', 'Tablonuz açık. Aynı CSV’yi tarayıcınızla indirmeyi deneyebilirsiniz.'),
+    ],
+    'CSV indir',
+    () => {
+      dialog.close();
+      $('#download').click();
+    },
+  );
+}
+
 $('#saveDisk').onclick = async () => {
   const filename = exportName();
   if (!filename) return;
@@ -960,10 +980,7 @@ $('#saveDisk').onclick = async () => {
     if (sheet.open) sheet.close();
     confirmExport($('#saveDisk'), 'CSV diske kaydedildi.');
   } catch (error) {
-    presentError(
-      error,
-      'Dosya kaydedilemedi. Yazma iznini ve boş alanı kontrol edin veya CSV indir düğmesini kullanın.',
-    );
+    offerDownload(error);
   }
 };
 

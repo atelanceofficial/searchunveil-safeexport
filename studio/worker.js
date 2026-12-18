@@ -33,6 +33,6 @@ self.onmessage = async ({ data: { action, args, size } }) => {
     if (result?.blocks) result.file = null;
     self.postMessage({ result });
   } catch (error) {
-    self.postMessage({ error: error.message || 'Veri işlenemedi.' });
+    self.postMessage({ error: error.message || 'Veri işlenemedi.', name: error.name });
   }
 };

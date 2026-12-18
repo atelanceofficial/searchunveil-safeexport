@@ -1,17 +1,39 @@
 # SearchUnveil SafeExport
 
-**Export data. Keep it organized.**
+**Export data. Keep it organized.** · [Türkçe kullanım kılavuzu](docs/tr.md)
 
-SafeExport is a free, open-source library by Atelance that turns application data into CSV output for Excel, Google Sheets and Apple Numbers.
+SafeExport is a free, open-source library and browser tool by Atelance that turns application data into CSV output for Excel, Google Sheets and Apple Numbers.
 
 It handles special characters, preserves the intended table structure and helps reduce the risk of unintended spreadsheet formulas. Built for SearchUnveil, it is available for personal and commercial projects.
 
 - Comma, semicolon and tab separators.
 - UTF-8 support for international text.
-- Basic formula-injection protection.
+- Formula-prefix checks, including behind leading whitespace and invisible formatting characters.
 - No runtime dependencies or external APIs.
 
-## Use
+## SafeExport Studio
+
+![SafeExport Studio in Turkish with a sample traffic report and two guarded cells](docs/studio.png)
+
+Open **SafeExport.html** in a current browser if you already have a trusted build. The single-file edition contains the UI, fonts, artwork and formatter. It works offline.
+
+To build it from this repository, install Node.js 22 or later, then run these commands in the project folder.
+
+```sh
+npm ci
+npm run offline
+```
+
+Open `dist/SafeExport.html`. Alternatively, run `npm start` and visit [the local preview](http://127.0.0.1:3000). The preview server serves static assets. The app processes files in the browser, without analytics, persistent storage or an upload endpoint.
+
+- Drop a UTF-8 CSV, TSV or TXT file, paste tabular data or explore the sample report. Check the parsed columns. If detection is ambiguous, choose the source separator manually in the paste dialog.
+- Edit cells, undo edits, inspect flagged rows, omit or mask columns and optionally keep the first occurrence of each identical projected row. **Check the header setting before masking.** The first row of multirow input defaults to a header and stays visible. Masking replaces nonempty data values with `[GİZLİ]`.
+- Choose the output delimiter and UTF-8 BOM setting, then inspect the CSV, copy or download. Search, pagination and the guarded-row filter change only the view.
+- The Turkish UI supports light and dark themes, a motion pause button and the system reduced motion preference.
+
+The Studio accepts rectangular tables up to 5 MiB, 50,001 rows including the header, 256 columns and 250,000 cells in total. Imported fields stay strings, including negative numbers. Automatic delimiter detection is heuristic. Recheck the output before sharing. The source file stays unchanged and edits are lost on reload.
+
+## Library
 
 ### What does SafeExport do?
 
@@ -78,7 +100,7 @@ Return to the extracted SafeExport folder. You will find a new file named **repo
 
 If all the information appears in one column, use your spreadsheet application's import feature and select a comma as the column separator.
 
-SafeExport is currently a software library, not a standalone application with buttons or an online dashboard. This example lets you try it without writing a program.
+The command above uses the standalone formatter. The browser interface is optional.
 
 ### For developers
 
@@ -114,15 +136,29 @@ const csv = formatCsv(rows, {
 
 Special characters are escaped automatically. Null and non-finite numbers become empty cells. Formula-prefix protection has limitations; see the security section below.
 
-To build the library and run its automated tests, enter `npm test` in the project folder.
+For large iterables, `formatCsvLines(rows, options)` yields one string per record, including the optional BOM only in the first chunk. Empty input retains the original formatter’s single CRLF. `needsFormulaGuard(cell)` exposes the same check used by the formatter and UI.
+
+```js
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { formatCsvLines } from './dist/format.js';
+
+await pipeline(formatCsvLines(rows), createWriteStream('report.csv'));
+```
+
+## Tests
+
+`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright in Chromium, blocking external requests. Set `CHROMIUM_PATH` to your Chromium executable if it is outside `/usr/bin/chromium`. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
 
 ## Security limitations
 
-Formula-prefix mitigation is not a guarantee against every spreadsheet formula-injection scenario. Spreadsheet behavior varies, including when opening, saving and reopening files. This implementation checks the first character only; it does not normalize leading whitespace or every control character. Do not treat it as a comprehensive sanitizer for untrusted data. See [OWASP CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection). The formatter produces the complete output in memory; it is not a streaming writer.
+The formatter prefixes an apostrophe to strings starting with `=`, `+`, `-`, `@`, their full-width variants, tab, CR or LF. It also checks behind leading whitespace, control characters and Unicode formatting characters. It retains the original text. This can change output for text previously left untreated. Numeric values passed as numbers remain numeric.
+
+This reduces formula-injection risk. It cannot guarantee safety across spreadsheet import settings, delimiter guesses, save/reopen cycles or clipboard behavior. Import untrusted content as text, use the intended delimiter and inspect the result. See [OWASP CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection).
 
 ## Scope and license
 
-This distribution contains only the CSV formatting implementation and standalone supporting files. It does not include SearchUnveil's CSV parser, text decoder, file-reading infrastructure, ZIP reader, audit engine, Analyst, AI Visibility, interface, or server. No license to those separate components is granted by this distribution.
+The Studio, importer and local server in this repository are standalone implementations. No license to any other SearchUnveil components is granted. Inter is distributed under the [SIL Open Font License](studio/assets/Inter-LICENSE.txt). Lucide icons are covered by the [included notices](studio/assets/Lucide-LICENSE.txt). Names and logos in the fictional traffic report identify example sources and belong to their respective owners.
 
 This standalone distribution is licensed under the [Apache License, Version 2.0](LICENSE). No trademark rights are granted. The original formatter is from [SearchUnveil](https://github.com/atelanceofficial/searchunveil-seo/blob/main/packages/core/src/csv/format.ts) by Atelance.
 

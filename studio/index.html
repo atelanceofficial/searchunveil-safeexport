@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="CSV verilerinizi cihazınızda inceleyin, formül risklerini azaltın ve düzenlediğiniz tabloyu indirin."
+    />
+    <title>SafeExport · Atelance</title>
+    <link rel="icon" href="./assets/mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap" aria-label="Ana menü">
+        <div class="brand"><img width="34" height="36" src="./assets/mark.svg" alt="" />SafeExport</div>
+        <div class="author">by <strong>Atelance</strong></div>
+        <div class="space"></div>
+        <span class="local"><i></i> Yerel işlem</span>
+        <span class="divider"></span>
+        <button id="help" class="quiet" title="Kullanım kılavuzu">
+          <i data-icon="book-open"></i><span>Kılavuz</span>
+        </button>
+        <button id="theme" class="icon" aria-label="Koyu temaya geç" title="Koyu temaya geç">
+          <i data-icon="moon"></i>
+        </button>
+        <a
+          class="icon"
+          href="https://github.com/atelanceofficial/searchunveil-safeexport"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="GitHub deposu"
+          aria-label="GitHub deposu"
+          ><svg viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.17c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.72 1.26 3.38.96.1-.75.4-1.26.73-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.19-3.13-.12-.3-.51-1.48.11-3.08 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.82 0c2.22-1.51 3.19-1.2 3.19-1.2.64 1.6.24 2.78.12 3.08.74.82 1.19 1.86 1.19 3.13 0 4.46-2.72 5.44-5.3 5.73.42.36.79 1.06.79 2.15v3.21c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+            /></svg
+        ></a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <section id="hero">
+        <div class="art" aria-hidden="true">
+          <svg id="sky" viewBox="0 0 960 300" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="stream" x1="0" x2="1" y1="0" y2=".1">
+                <stop stop-color="#284fff" />
+                <stop offset=".33" stop-color="#775dff" />
+                <stop offset=".54" stop-color="#43baff" />
+                <stop offset=".78" stop-color="#168bff" />
+                <stop offset="1" stop-color="#a086ff" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="beam"></div>
+          <img class="shield" src="./assets/shield.svg" alt="" />
+        </div>
+        <div class="intro">
+          <h1>Güvenli dışa aktarım<span>.</span></h1>
+          <p>Verilerinizi inceleyin, riskli hücreleri koruyun ve CSV olarak indirin.</p>
+          <div class="actions">
+            <button class="primary" id="open"><i data-icon="upload"></i>Dosya yükle</button>
+            <button id="paste"><i data-icon="clipboard-paste"></i>Veri yapıştır</button>
+            <span>veya buraya sürükleyin</span>
+          </div>
+        </div>
+        <input
+          type="file"
+          id="file"
+          accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+          hidden
+        />
+        <button id="motion" class="icon" title="Animasyonu duraklat" aria-label="Animasyonu duraklat">
+          <i data-icon="pause"></i>
+        </button>
+      </section>
+      <div class="workspace">
+        <section class="panel preview" id="preview" aria-label="Veri önizleme">
+          <div class="toolbar">
+            <div class="file-icon"><i data-icon="file-spreadsheet"></i></div>
+            <div class="file-info">
+              <div>
+                <h2 id="source"></h2>
+                <span id="sample">Örnek veri</span>
+              </div>
+              <p id="stats"></p>
+            </div>
+            <div class="space"></div>
+            <button
+              id="undo"
+              class="icon"
+              hidden
+              title="Son düzenlemeyi geri al"
+              aria-label="Son düzenlemeyi geri al"
+            >
+              <i data-icon="undo-2"></i>
+            </button>
+            <button id="find" class="icon" title="Tabloda ara" aria-label="Tabloda ara" aria-expanded="false">
+              <i data-icon="search"></i>
+            </button>
+            <button id="columns" class="icon" title="Sütunları yönet" aria-label="Sütunları yönet">
+              <i data-icon="columns-3"></i>
+            </button>
+            <button id="expand" class="icon" title="Tabloyu genişlet" aria-label="Tabloyu genişlet">
+              <i data-icon="maximize-2"></i>
+            </button>
+          </div>
+          <button id="changes" hidden></button>
+          <div id="filters" hidden>
+            <input
+              id="query"
+              autocomplete="off"
+              spellcheck="false"
+              type="search"
+              aria-label="Tabloda ara"
+              placeholder="Tabloda ara…"
+              hidden
+            />
+            <button id="guardFilter" hidden><i data-icon="shield-check"></i>Korunanlar</button>
+            <button id="clear" class="icon" aria-label="Filtreleri kapat"><i data-icon="x"></i></button>
+          </div>
+          <div class="scroll" role="region" tabindex="0" aria-label="Tablo">
+            <table>
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+            <p id="empty" hidden>Bu filtreyle eşleşen satır bulunamadı.</p>
+          </div>
+          <div class="pager">
+            <button id="range" title="Sayfaya git" aria-live="polite"></button>
+            <div class="space"></div>
+            <button id="prev" class="icon" aria-label="Önceki sayfa"><i data-icon="chevron-left"></i></button>
+            <div id="pages"></div>
+            <button id="next" class="icon" aria-label="Sonraki sayfa">
+              <i data-icon="chevron-right"></i>
+            </button>
+          </div>
+        </section>
+        <section class="panel settings">
+          <div class="setting-title">
+            <i data-icon="sliders-horizontal"></i>
+            <h2>Dışa aktarma ayarları</h2>
+            <div class="space"></div>
+            <button id="reset" class="icon" aria-label="Ayarları sıfırla" title="Ayarları sıfırla">
+              <i data-icon="rotate-ccw"></i>
+            </button>
+          </div>
+          <label for="name">Dosya adı</label>
+          <div class="input">
+            <input id="name" maxlength="120" autocomplete="off" spellcheck="false" /><span>.csv</span>
+          </div>
+          <label for="separator">Sütun ayırıcı</label>
+          <div class="select">
+            <select id="separator">
+              <option value=",">Virgül (,)</option>
+              <option value=";">Noktalı virgül (&#59;)</option>
+              <option value="tab">Sekme (Tab)</option></select
+            ><i data-icon="chevron-down"></i>
+          </div>
+          <div class="switch">
+            <label for="bom">UTF-8 BOM</label>
+            <button type="button" id="bomInfo" class="icon" aria-label="UTF-8 BOM nedir?">
+              <i data-icon="circle-help"></i>
+            </button>
+            <input id="bom" type="checkbox" role="switch" checked />
+          </div>
+          <button id="report">
+            <i data-icon="shield-check"></i>
+            <span><strong>Formül koruması aktif</strong><span id="summary"></span></span>
+            <i data-icon="chevron-right"></i>
+          </button>
+          <div class="export">
+            <button class="primary" id="download"><i data-icon="download"></i>CSV indir</button>
+            <button id="copy" aria-label="CSV kopyala" title="CSV kopyala"><i data-icon="copy"></i></button>
+          </div>
+          <button id="raw" class="quiet"><i data-icon="code-xml"></i>CSV önizleme</button>
+        </section>
+      </div>
+      <footer>
+        <span><i data-icon="lock-keyhole"></i> Verileriniz cihazınızdan ayrılmaz.</span>
+        <button id="restore">Örnek veriyi yükle</button>
+      </footer>
+    </main>
+    <dialog aria-labelledby="dialog-title">
+      <form id="form" autocomplete="off" spellcheck="false">
+        <div class="dialog-head">
+          <h2 id="dialog-title"></h2>
+          <button type="button" id="close" class="icon" aria-label="Kapat"><i data-icon="x"></i></button>
+        </div>
+        <div id="content"></div>
+        <p id="error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel">Vazgeç</button><button id="confirm" class="primary">Tamam</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="drop" hidden><i data-icon="upload"></i>Dosyanızı buraya bırakın</div>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

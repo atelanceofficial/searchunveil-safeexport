@@ -1,11 +1,4 @@
-/**
- * Writes RFC 4180 CSV that spreadsheet applications open safely.
- *
- * Text cells that begin with a formula trigger are prefixed with an apostrophe, following
- * the OWASP guidance on CSV injection: a log of observations someone pasted from the web
- * must never execute as a formula when it is opened in a spreadsheet.
- */
-
+/** CSV serialization with spreadsheet formula-prefix mitigation. */
 export type CsvCell = string | number | null;
 
 export interface CsvFormatOptions {
@@ -14,23 +7,39 @@ export interface CsvFormatOptions {
   readonly byteOrderMark?: boolean;
 }
 
-const FORMULA_TRIGGERS = new Set(['=', '+', '-', '@', '\t', '\r', '＝', '＋', '－', '＠']);
+// Check behind whitespace, control and invisible formatting characters without
+// trimming the actual value. A leading tab or line break is itself risky.
+const FORMULA_PREFIX = /^[\s\p{Cc}\p{Cf}]*[=+@＝＋－＠\t\r\n-]/u;
 
-export function formatCsv(
-  rows: readonly (readonly CsvCell[])[],
+export function needsFormulaGuard(cell: CsvCell): boolean {
+  return typeof cell === 'string' && FORMULA_PREFIX.test(cell);
+}
+
+/** Concatenating these chunks produces exactly the same bytes as formatCsv. */
+export function* formatCsvLines(
+  rows: Iterable<readonly CsvCell[]>,
   options: CsvFormatOptions = {},
-): string {
+): Generator<string> {
   const delimiter = options.delimiter ?? ',';
-  const body = rows
-    .map((row) => row.map((cell) => formatCell(cell, delimiter)).join(delimiter))
-    .join('\r\n');
-  return (options.byteOrderMark ?? true) ? `\uFEFF${body}\r\n` : `${body}\r\n`;
+  if (![',', ';', '\t'].includes(delimiter)) throw new RangeError('Unsupported CSV delimiter');
+  let prefix = (options.byteOrderMark ?? true) ? '\uFEFF' : '';
+  let empty = true;
+  for (const row of rows) {
+    yield prefix + row.map((cell) => formatCell(cell, delimiter)).join(delimiter) + '\r\n';
+    empty = false;
+    prefix = '';
+  }
+  if (empty) yield prefix + '\r\n';
+}
+
+export function formatCsv(rows: readonly (readonly CsvCell[])[], options: CsvFormatOptions = {}): string {
+  return Array.from(formatCsvLines(rows, options)).join('');
 }
 
 function formatCell(cell: CsvCell, delimiter: string): string {
   if (cell === null) return '';
   if (typeof cell === 'number') return Number.isFinite(cell) ? String(cell) : '';
-  const guarded = FORMULA_TRIGGERS.has(cell.charAt(0)) ? `'${cell}` : cell;
+  const guarded = needsFormulaGuard(cell) ? `'${cell}` : cell;
   const needsQuotes =
     guarded.includes(delimiter) ||
     guarded.includes('"') ||

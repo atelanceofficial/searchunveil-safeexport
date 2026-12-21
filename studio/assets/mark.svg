@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#181919" color="#ff591e">
+  <path id="safeexport-s" d="M55 4 43 26H36C26 26 26 36.67 36 38L66 42C105 47.2 102 96 65 96H45L57 74H64C74 74 74 63.33 64 62L34 58C-5 52.8-2 4 35 4Z"/>
+  <path id="opening-quote" fill="currentColor" d="M36 96H4V88C4 73 15 65 35 65L30 74H48Z"/>
+  <path id="closing-quote" fill="currentColor" d="M64 4H96V12C96 27 85 35 65 35L70 26H52Z"/>
+</svg>

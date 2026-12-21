@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol viewBox="0 0 24 24" id="Google">
+ <path fill="#4285f4" d="M23.5 12.2c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.5v3h3.8c2.3-2 3.6-5 3.6-8.7"/>
+ <path fill="#34a853" d="M12 24c3.2 0 5.9-1.1 7.9-3.1l-3.8-3c-1.1.8-2.5 1.3-4.1 1.3a7.2 7.2 0 0 1-6.8-5H1.1V17A12 12 0 0 0 12 24"/>
+ <path fill="#fbbc05" d="M5.2 14.2a7 7 0 0 1 0-4.4V7H1.1a12 12 0 0 0 0 10z"/>
+ <path fill="#ea4335" d="M12 4.8c1.8 0 3.5.6 4.7 1.9l3.5-3.4A12 12 0 0 0 1.1 7l4.1 2.8a7.2 7.2 0 0 1 6.8-5"/>
+</symbol>
+<symbol viewBox="0 0 24 24" id="Instagram">
+ <linearGradient id="ig" x1=".2" y1="1" x2=".8" y2="0"><stop stop-color="#ffb227"/><stop offset=".52" stop-color="#fa1975"/><stop offset="1" stop-color="#7838df"/></linearGradient>
+ <rect width="24" height="24" rx="7" fill="url(#ig) #e62d78"/>
+ <g stroke="white" stroke-width="1.8" fill="none"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17" cy="7" r="1.1" fill="white"/>
+</symbol>
+<symbol viewBox="0 0 24 24" id="LinkedIn"><rect width="24" height="24" rx="4" fill="#0877ba"/><circle cx="5.5" cy="6" r="2" fill="white"/><path fill="white" d="M4 9h3v11H4zm5.5 0h3v1.5C14 8 20 7.5 20 14v6h-3v-6q0-2-2-2t-2.3 2v6H9.5z"/></symbol>
+<symbol viewBox="0 0 24 24" id="YouTube"><rect y="4" width="24" height="16" rx="5" fill="#f20d1a"/><path d="M10 8v8l6-4z" fill="white"/></symbol>
+<symbol viewBox="0 0 24 24" id="Facebook"><circle cx="12" cy="12" r="12" fill="#147afa"/><path fill="white" d="M10 24v-9H7v-4h3V9q0-6 7-5v3q-3 0-3 2v2h3l-.6 4H14v9Z"/></symbol>
+<symbol viewBox="0 0 24 24" id="X"><path fill="currentColor" d="M2 2h6.4l5.2 7 6-7h2.3l-7.2 8.4L23 22h-6.5l-5.9-8.1L3.7 22H1.4l8.2-9.5zm3.4 1.7 12 16.6h2.2L7.6 3.7z"/></symbol>
+</svg>

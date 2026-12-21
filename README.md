@@ -26,9 +26,13 @@ npm run offline
 
 Open `dist/SafeExport.html`. Alternatively, run `npm start` and visit [the local preview](http://127.0.0.1:3000). The preview server serves static assets. The app processes files in the browser, without analytics, persistent storage or an upload endpoint.
 
-- Drop a UTF-8 CSV, TSV or TXT file, paste tabular data or explore the sample report. Press **Ctrl+V** or **⌘V** outside a field to review a paste before replacing the table. If detection is ambiguous, choose the source separator manually in the paste dialog.
-- Edit cells, undo edits, inspect flagged rows, omit or mask columns and optionally keep the first occurrence of each identical projected row. **Check the header setting before masking.** The first row of multirow input defaults to a header and stays visible. Masking replaces nonempty data values with `[GİZLİ]`.
-- Switch between **Tablo** and **CSV** to inspect the output while choosing a delimiter or toggling the UTF-8 BOM. Wrap long lines for reading on small screens. Search with **/**. Wrapping, search, pagination and the guarded-row filter affect only the view. Copy and download include the entire export.
+- Drop UTF-8 CSV, TSV or TXT files, or paste a table. Press **Ctrl+V** or **⌘V** outside a field to review a paste before replacing the table. If separator detection is ambiguous, choose one manually.
+- **Dosyaları birleştir** combines files in the order you choose. Try **İki örnek dosyayla dene** for an offline exercise. Set the separator per file. Each file needs the same unique, nonempty headers. Matching trims the labels and normalizes Unicode to NFC, preserving case. Output retains the first file’s labels and column order. The source filename column is optional and off by default.
+- **Check the header setting before masking.** The first row of multirow input defaults to a header and stays visible. Merged files require a header. **Sütunlar** lets you omit fields or replace nonempty data cells in entire columns with `[GİZLİ]`.
+- [**Veri kontrolü**](docs/inspection.png) scans the selected, unmasked data columns for possible email addresses, Turkish phone numbers, Turkish IBANs and 11-digit numbers. Review the remaining matches in the table before selecting any rules. Masking replaces the entire matching cell. Pattern matching can miss data and produce false positives. It cannot validate an identity or a bank account.
+- Optionally trim leading and trailing whitespace, remove rows with only empty or whitespace-only selected fields, and keep the first identical row after masking and trimming. The original files stay untouched. Undo up to 30 cell or rule changes using the arrow or **Ctrl+Z** / **⌘Z** outside an input.
+- **Raporu indir** creates an aggregate CSV of the current table and applied settings. It excludes source names, column labels, search terms and cell values. Counts for each pattern describe inputs before duplicate removal. Patterns can overlap. The remaining unmasked count reflects the final output.
+- Search with **/**. Limit the search to one column or exact cells, using Turkish case folding. **Sonuçları aktar** saves matching records from every page with a single header if enabled. It uses the active masks, formula protection, separator and BOM settings. The main download, copy, disk save and **CSV** view still include the full table with all changes applied.
 - In the [phone layout](docs/mobile.png), swipe across columns or use the arrow in the table corner. Open **Ayarlar** in the bottom bar to change the filename and export options. Drag the panel down to close it. The download and copy actions stay within reach.
 - The Turkish UI supports light and dark themes. Transitions and brief import and export animations respect the system reduced motion preference.
 
@@ -36,7 +40,7 @@ Open `dist/SafeExport.html`. Alternatively, run `npm start` and visit [the local
 
 Studio has no fixed input limit on bytes, records, columns or cells. Choose a file for large imports. The browser reads complete CSV records in chunks, keeps a small index of byte ranges and fetches the relevant ranges when you change pages. Edits are stored separately. A worker performs large scans when supported. Cancelling a scan or encountering a malformed record leaves your previous table intact.
 
-Use the column range to jump across wide tables and the section number to navigate a large CSV preview. **Bölümü seç** selects the visible section. **CSV indir** and the clipboard button include all selected data. Where supported, **Diske kaydet…** streams large exports into a file you choose. Use a new file to keep your source intact.
+Merged inputs are read as separate source ranges and are never concatenated into a single in-memory string. Keep every source available. Use the column range to jump across wide tables and the section number to navigate a large CSV preview. **Bölümü seç** selects the visible section. Where supported, **Diske kaydet…** streams exports into a file you choose. Use a new file to keep your sources intact. If a disk write fails, a retry from the results dialog keeps the original subset.
 
 The browser still needs room for the largest individual record, the index and edits. Exact duplicate removal can require extra passes. The clipboard and ordinary downloads depend on the browser's capacity for the complete output. Use direct disk writing when space is tight. Keep the source file available and unchanged while working. Edits are lost on reload.
 
@@ -157,9 +161,9 @@ await pipeline(formatCsvLines(rows), createWriteStream('report.csv'));
 
 ## Tests
 
-`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright, blocking external requests. It covers large-file import and paste, cancellation, edits, search, multi-section CSV output, wide tables, downloads and simulated clipboard and file-picker actions. It uses Chromium at `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to use another installation or `WEBKIT_PATH` to test with a compatible Playwright WebKit executable. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
+`npm test` compiles TypeScript and runs unit tests. `npm run test:browser` builds the offline file and exercises it with Playwright, blocking external requests. It covers multi-file alignment, pattern review and masking, aggregate reports, cleanup, undo, filtered exports, large-file import and paste, cancellation, multi-section CSV output, wide tables, downloads and simulated clipboard and file-picker actions. It uses Chromium at `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to use another installation or `WEBKIT_PATH` to test with a compatible Playwright WebKit executable. To test a running preview, set `STUDIO_URL` to its URL and run `node test/browser.mjs`.
 
-`npm run test:large` scans a synthetic 1 GiB source and checks the full output against an independent SHA-256 digest. The test runs with a 96 MiB V8 old-generation limit to catch retained data between reads. It does not require a large fixture on disk.
+`npm run test:large` checks a synthetic 1 GiB source and a second 1 GiB data set split across two files with different column orders and separators. Each test runs with a 96 MiB V8 old-generation limit and checks the entire export against an independent SHA-256 digest. The second run masks, trims and filters records before export. Neither test requires a large fixture on disk.
 
 ## Security limitations
 

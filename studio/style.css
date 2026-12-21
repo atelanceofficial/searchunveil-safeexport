@@ -665,7 +665,7 @@ table span {
 table .generated {
   padding-inline: 13px;
 }
-.guarded {
+:is(.guarded, .sensitive) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -676,7 +676,7 @@ table .generated {
   border-radius: 6px;
   font-weight: 480;
 }
-.guarded svg {
+:is(.guarded, .sensitive) svg {
   width: 15px;
   height: 15px;
 }
@@ -1458,7 +1458,7 @@ input[type='checkbox']:not(#bom) {
   table {
     font-size: 13px;
   }
-  .guarded {
+  :is(.guarded, .sensitive) {
     font-size: 12px;
   }
   table button {
@@ -1944,7 +1944,7 @@ input[type='checkbox']:not(#bom) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .guarded {
+  :is(.guarded, .sensitive) {
     font-size: 12px;
     padding-inline: 4px;
     gap: 3px;
@@ -2577,5 +2577,499 @@ input[type='checkbox']:not(#bom) {
   }
   .pager:has(#range.wide) {
     padding-inline: 8px;
+  }
+}
+
+/* File actions stay in the first toolbar. Data tools keep their labels
+   on a phone and remain available in either preview. */
+.data-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  height: 49px;
+  padding: 0 15px;
+  gap: 10px;
+}
+.data-tools button,
+.data-tools #columns {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+.data-tools #columns span {
+  display: inline;
+}
+.data-tools button svg {
+  color: var(--muted);
+  width: 16px;
+  height: 16px;
+}
+#inspect svg {
+  color: var(--mark);
+}
+#inspect.applied svg,
+.masked svg {
+  color: var(--green);
+}
+#hit-count {
+  display: inline-grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--mark);
+  border: 1px solid color-mix(in srgb, var(--mark) 14%, transparent);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  border-radius: 5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+}
+#merge > span::first-letter,
+#export-results > span::first-letter {
+  text-transform: uppercase;
+}
+#merge > span,
+#export-results > span {
+  display: block;
+}
+#inspect:focus-visible svg,
+#inspect:hover svg {
+  stroke-width: 2.2;
+}
+#filters {
+  padding: 9px 15px;
+  gap: 7px;
+}
+#search-config.configured,
+#guardFilter[data-kind='sensitive'],
+#export-results {
+  background: var(--tint);
+  color: var(--mark);
+}
+#export-results {
+  box-shadow: none;
+  height: 38px;
+  margin-left: auto;
+  border: 0;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  gap: 6px;
+}
+#export-results:enabled:hover {
+  background: color-mix(in srgb, var(--tint) 90%, var(--mark));
+}
+#scope {
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.is-csv #scope {
+  display: none;
+}
+#download {
+  gap: 8px;
+}
+#changes {
+  font-variant-numeric: tabular-nums;
+}
+#modal:has(.merge-list, .matches) {
+  width: min(560px, 100% - 24px);
+}
+#modal.merge-hover {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+#modal.merge-hover .merge-state {
+  color: var(--mark);
+  background: var(--tint);
+}
+#content :is(#merge-demo, #merge-current) {
+  gap: 7px;
+  font-weight: 520;
+}
+:is(#merge-demo, #merge-current) svg {
+  width: 16px;
+  color: var(--mark);
+}
+.tool-heading,
+.merge-state,
+.audit-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tool-heading {
+  justify-content: space-between;
+}
+#content .tool-heading button {
+  align-self: center;
+  font-size: 13px;
+  color: var(--mark);
+  font-weight: 560;
+  background: transparent;
+  text-decoration: none;
+  gap: 5px;
+}
+#content .tool-heading button:hover {
+  text-decoration: underline;
+}
+#content .tool-heading svg {
+  width: 16px;
+}
+#content .tool-note {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.audit-summary,
+.merge-state {
+  padding: 13px 16px;
+  font-size: 13px;
+  color: var(--text);
+  border-radius: 11px;
+  background: var(--soft);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.audit-summary {
+  gap: 13px;
+  background: linear-gradient(106deg, var(--tint), var(--ash));
+}
+.audit-summary > svg {
+  color: var(--mark);
+  width: 26px;
+  height: 26px;
+}
+.audit-summary.selected {
+  background: linear-gradient(106deg, var(--mint), var(--ash));
+}
+.audit-summary.selected > svg {
+  color: var(--green);
+}
+.audit-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+#content .audit-actions button {
+  align-self: center;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  gap: 6px;
+}
+#content .audit-actions button:hover {
+  background: var(--soft);
+}
+.audit-actions svg {
+  width: 16px;
+}
+.audit-actions small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.audit-summary strong {
+  color: var(--ink);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  font-weight: 610;
+}
+.audit-summary small,
+.matches small,
+.rule-list small,
+.merge-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 420;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+.matches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#content .matches label,
+#content .rule-list label {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  min-width: 0;
+  line-height: 1.3;
+}
+#content .matches label {
+  gap: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+#content .matches label:has(:disabled) {
+  color: var(--muted);
+  background: var(--ash);
+  border-color: var(--line);
+  cursor: default;
+}
+#content .matches label:has(:checked) {
+  border-color: color-mix(in srgb, var(--green) 52%, var(--edge));
+  background: var(--mint);
+}
+#content .matches label input,
+#content .rule-list input {
+  accent-color: var(--green);
+}
+.matches label > span,
+.rule-list label > span {
+  flex: 1;
+  min-width: 0;
+}
+.matches small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.matches label svg,
+.rule-list label svg {
+  width: 16px;
+  color: var(--muted);
+}
+.matches label:has(:checked) svg,
+.rule-list label:has(:checked) svg {
+  color: var(--green);
+}
+.matches b,
+.source-list b {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.rule-list,
+.merge-list,
+.source-list {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rule-list label + label,
+.merge-list > div + div,
+.source-list p + p {
+  border-top: 1px solid var(--line);
+}
+.source-list p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 14px;
+  font-size: 13px;
+}
+.source-list span {
+  color: var(--ink);
+}
+.merge-list {
+  overflow: auto;
+  max-height: min(42dvh, 375px);
+}
+.merge-list > div {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 122px auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+}
+.merge-list b {
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+}
+.merge-list strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 550;
+}
+.merge-list select {
+  height: 36px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+.merge-list > div > div:last-child {
+  display: flex;
+}
+.merge-list .invalid,
+.merge-state.issue {
+  color: var(--mark);
+  overflow-wrap: anywhere;
+}
+#content .merge-list button {
+  width: 34px;
+  height: 36px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 7px;
+}
+#content .merge-list button:enabled:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+#content .merge-list svg {
+  width: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hit-count {
+    animation: settle 0.38s var(--ease);
+    --start: -4px 0;
+  }
+  .audit-summary > svg {
+    animation: tick 0.45s var(--ease);
+  }
+  .audit-summary.selected > svg {
+    animation: settle 0.35s var(--ease);
+    --start: 0 -3px;
+  }
+}
+
+@media (max-width: 1160px) {
+  .data-tools {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}
+@media (max-width: 680px) {
+  .data-tools {
+    height: 45px;
+    padding: 0 6px;
+    gap: 0;
+    justify-content: space-between;
+  }
+  .data-tools .space,
+  .wide-label {
+    display: none;
+  }
+  .data-tools button,
+  .data-tools #columns {
+    padding-inline: 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  #filters {
+    padding: 7px;
+    gap: 3px;
+  }
+  #filters .icon {
+    width: 35px;
+  }
+  #export-results {
+    padding-inline: 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  #scope {
+    padding-inline: 12px;
+  }
+  #filters:has(#query:not([hidden])) #guardFilter span {
+    display: none;
+  }
+  .intro p {
+    text-wrap: pretty;
+  }
+  .merge-list > div {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    padding: 8px;
+    gap: 5px;
+  }
+  .merge-list > div > div:first-of-type {
+    grid-column: 2/-1;
+  }
+  .merge-list select {
+    grid-column: 2;
+    font-size: 16px;
+    height: 39px;
+  }
+  #content .merge-list button {
+    height: 39px;
+    width: 37px;
+  }
+}
+@media (max-width: 540px) {
+  .matches {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  #content .matches label {
+    padding: 8px 10px;
+  }
+  #content .rule-list label {
+    padding: 9px 10px;
+  }
+  .matches label:has(:disabled) small {
+    display: none;
+  }
+  .audit-summary {
+    padding: 10px 12px;
+  }
+  #content:has(.matches) {
+    gap: 8px;
+  }
+}
+@media (max-width: 460px) {
+  #filters:has(#query:not([hidden])) #export-results span span {
+    display: none;
+  }
+  #filters #export-results {
+    height: 36px;
+  }
+  #query {
+    padding-inline: 9px;
+  }
+  #download {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 380px) {
+  #content .audit-actions button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .data-tools button,
+  .data-tools #columns {
+    padding-inline: 4px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  #hit-count {
+    min-width: 16px;
+    height: 17px;
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 351px) {
+  #merge svg,
+  #columns svg {
+    display: none;
+  }
+  .dock #download {
+    font-size: 13px;
+    gap: 5px;
   }
 }

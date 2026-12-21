@@ -1,39 +1,25 @@
 import { enableSheetDrag, motionEnabled, signalExport, signalImport } from './scene.js';
-import { needsFormulaGuard } from '../dist/format.js';
+import { formatCsv, needsFormulaGuard } from '../dist/format.js';
 import { renderCsv, selectCsv } from './viewer.js';
 import { decodeFile, READ_SIZE } from './import.js';
 import { compute, exportBlob, writeCsv } from './compute.js';
-import { memorySection, originalCell, readPage, sections, sectionCsv, unsearched } from './table.js';
+import {
+  matchingTable,
+  memorySection,
+  originalCell,
+  pendingReview,
+  readPage,
+  sections,
+  sectionCsv,
+  unsearched,
+} from './table.js';
 import { fileSize, task, working } from './tasks.js';
 import { sample } from './sample.js';
 
-const $ = (selector) => document.querySelector(selector);
-function element(tag, text) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+import { $, check, element, icon, number, fieldName } from './ui.js';
+import { matchingCells, sensitiveKinds, inspectionRows } from './inspection.js';
+import { openInspection, openMerge, searchOptions } from './tools.js';
 
-function icon(name, source = false) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const use = document.createElementNS(svg.namespaceURI, 'use');
-  const sprite =
-    typeof OFFLINE !== 'undefined' && OFFLINE ? '' : `./assets/${source ? 'sources' : 'icons'}.svg`;
-  use.setAttribute('href', (sprite ? sprite + '#' : '#icon-') + name);
-  svg.setAttribute('aria-hidden', 'true');
-  if (!source) {
-    for (const [attr, value] of Object.entries({
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': '1.85',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    }))
-      svg.setAttribute(attr, value);
-  }
-  svg.append(use);
-  return svg;
-}
 document.querySelectorAll('[data-icon]').forEach((node) => node.replaceWith(icon(node.dataset.icon)));
 
 function setIcon(button, name, label) {
@@ -141,9 +127,10 @@ step.onclick = () => {
   });
 };
 scroller.addEventListener('scroll', updateEdges, { passive: true });
-const sizes = new ResizeObserver(updateEdges);
-sizes.observe(scroller);
-sizes.observe($('table'));
+// Row rendering already updates the scroll controls. Observing both the
+// table and its parent during an asynchronous repaint can re-enter layout.
+window.addEventListener('resize', updateEdges);
+document.fonts.ready.then(updateEdges);
 function modal(title, children, action = 'Tamam', submit) {
   $('#dialog-title').textContent = title;
   content.replaceChildren(...children);
@@ -188,7 +175,15 @@ function sizePreview() {
   const foot = parseFloat(style.getPropertyValue('--foot'));
   const height = innerHeight - $('.workspace').offsetTop - $('.dock').offsetHeight - 16;
   preview.style.setProperty('--preview-height', Math.max(300, height) + 'px');
-  const controls = [$('.toolbar'), review, $('#column-nav'), $('#filters'), $('#changes')];
+  const controls = [
+    $('.toolbar'),
+    review,
+    $('.data-tools'),
+    $('#column-nav'),
+    $('#filters'),
+    $('#scope'),
+    $('#changes'),
+  ];
   const room = height - controls.reduce((sum, el) => sum + el.offsetHeight, 0) - head - foot;
   const count = Math.max(3, Math.min(7, Math.floor(room / row)));
   // Use a partial row's worth of spare space for more generous touch targets.
@@ -209,13 +204,14 @@ function fitPreview() {
 compact.addEventListener('change', fitPreview);
 window.addEventListener('resize', fitPreview);
 document.fonts.ready.then(fitPreview);
-const controlSizes = new ResizeObserver(fitPreview);
-for (const el of [$('#column-nav'), $('#filters'), $('#changes')]) controlSizes.observe(el);
-const number = (value) => value.toLocaleString('tr-TR');
+// Changing the visible row count can also resize the table. Apply layout
+// changes in the next frame, outside the current ResizeObserver delivery.
+const controlSizes = new ResizeObserver(() => requestAnimationFrame(fitPreview));
+for (const el of [$('#column-nav'), $('#filters'), $('#scope'), $('#changes')]) controlSizes.observe(el);
 const brands = new Set(sample.slice(1).map((row) => row[0]));
 const query = $('#query');
 let table, columns, masked, unique, hasHeaders, isExample, baseName, history;
-let results, page, onlyProtected, searchTimer, searchTask;
+let results, page, rowFilter, searchTimer, searchTask, searchScope;
 let options,
   smallOutput,
   ranges,
@@ -271,10 +267,29 @@ function resetOptions() {
 function updateOutput(model) {
   table = model;
   ({ columns, masked, hasHeaders, unique } = table.options);
-  const removed = table.length - table.count;
+  const { personal, trim, dropEmpty } = table.options;
+  const blanks = dropEmpty ? table.audit.blank : 0;
+  const removed = table.length - table.count - blanks;
+  const affected = matchingCells(table.audit, personal);
+  const pending = table.pendingCount;
+  const hit = $('#hit-count');
+  hit.hidden = !pending;
+  hit.textContent = pending > 99 ? '99+' : number(pending);
+  $('#inspect').title = pending
+    ? number(pending) + ' olası hassas hücreyi incele'
+    : 'Hassas verileri bul ve tabloyu temizle';
+  $('#inspect').setAttribute(
+    'aria-label',
+    pending ? 'Veri kontrolü, ' + $('#inspect').title : 'Veri kontrolü',
+  );
+  $('#inspect').classList.toggle('applied', !!(personal || trim || dropEmpty || unique));
   const details = [];
+  if (table.sources) details.push(number(table.sources.length) + ' dosya birleştirildi');
   if (masked.size) details.push(number(masked.size) + ' sütun maskelendi');
-  if (removed) details.push(number(removed) + ' tekrar çıkarıldı');
+  if (personal) details.push(affected ? number(affected) + ' hücre maskelendi' : 'Hassas veri maskesi açık');
+  if (trim) details.push('Kenar boşlukları kırpıldı');
+  if (dropEmpty) details.push(number(blanks) + ' boş satır çıkarıldı');
+  if (unique) details.push(number(removed) + ' tekrar çıkarıldı');
   if (columns.length !== table.width) details.push(number(table.width - columns.length) + ' sütun hariç');
   $('#changes').textContent = details.join(' · ');
   $('#changes').hidden = !details.length;
@@ -298,7 +313,8 @@ function updateOutput(model) {
     : 'Formül koruması hakkında bilgi al';
   $('#undo').hidden = !history.length;
   $('#saveDisk').hidden = !!table.memory || typeof window.showSaveFilePicker !== 'function';
-  if (onlyProtected && !unsearched(table, true).total) onlyProtected = false;
+  // Editing the last match should leave an empty scope. Automatically
+  // clearing the filter could add unrelated rows to a filtered export.
   filterRows();
 }
 
@@ -367,7 +383,10 @@ function switchView(showCsv) {
   $('#csv-mode').setAttribute('aria-pressed', String(showCsv));
   updateExpandLabel();
   if (showCsv) showSection(section);
-  else stopReading();
+  else {
+    stopReading();
+    updateEdges();
+  }
   $('#find').setAttribute('aria-expanded', String(!showCsv && !query.hidden));
   if (showCsv) output.scrollTop = output.scrollLeft = 0;
   if (motionEnabled()) {
@@ -390,27 +409,78 @@ $('#wrap-csv').onclick = () => {
 };
 
 function clearFilters() {
-  onlyProtected = false;
+  rowFilter = null;
+  searchScope = { column: null, exact: false };
   query.value = '';
   query.hidden = true;
   page = 0;
+}
+
+function baseRows() {
+  return rowFilter === 'sensitive' ? pendingReview(table) : unsearched(table, rowFilter === 'guarded');
+}
+
+function showRows(kind) {
+  if (!csvView.hidden) switchView(false);
+  clearFilters();
+  rowFilter = kind;
+  filterRows();
+}
+
+function searchControls() {
+  const active = !!query.value || !!rowFilter;
+  const download = $('#export-results');
+  download.hidden = !active;
+  download.disabled = !results?.total;
+  download.title = results?.total ? number(results.total) + ' sonucu aktar' : 'Aktarılacak sonuç yok';
+  $('#download span').textContent = active ? 'Tümünü indir' : 'CSV indir';
+  $('#copy').title = active ? 'Tüm CSV’yi kopyala' : 'CSV kopyala';
+  $('#copy').setAttribute('aria-label', $('#copy').title);
 }
 
 function filterRows(delay = false) {
   clearTimeout(searchTimer);
   searchTask?.abort();
   $('#find').setAttribute('aria-expanded', String(csvView.hidden && !query.hidden));
-  $('#guardFilter').hidden = !onlyProtected;
-  $('#filters').hidden = !onlyProtected && query.hidden;
+  const chip = $('#guardFilter');
+  chip.hidden = !rowFilter;
+  if (rowFilter && chip.dataset.kind !== rowFilter) {
+    const sensitive = rowFilter === 'sensitive';
+    chip.dataset.kind = rowFilter;
+    chip.title = sensitive ? 'Hassas veri filtresini kaldır' : 'Korunan satır filtresini kaldır';
+    chip.setAttribute('aria-label', (sensitive ? 'Eşleşmeler, ' : 'Korunanlar, ') + chip.title);
+    chip.replaceChildren(
+      icon(sensitive ? 'scan-line' : 'shield-check'),
+      element('span', sensitive ? 'Eşleşmeler' : 'Korunanlar'),
+    );
+  }
+  $('#filters').hidden = !rowFilter && query.hidden;
+  const custom = searchScope.column !== null || searchScope.exact;
+  $('#search-config').hidden = query.hidden;
+  $('#search-config').classList.toggle('configured', custom);
+  $('#scope').hidden = !custom || query.hidden;
+  $('#scope').textContent = !custom
+    ? ''
+    : (searchScope.column === null ? 'Tüm sütunlar' : fieldName(table, searchScope.column)) +
+      ' · ' +
+      (searchScope.exact ? 'Tam eşleşme' : 'İçerir');
   if (!query.value) {
-    results = unsearched(table, onlyProtected);
+    results = baseRows();
+    searchControls();
     renderPage(page);
     return;
   }
   searchTask = new AbortController();
   const { signal } = searchTask;
-  const args = { table, query: query.value, onlyProtected };
+  const args = {
+    table,
+    query: query.value,
+    onlyProtected: rowFilter === 'guarded',
+    onlySensitive: rowFilter === 'sensitive',
+    ...searchScope,
+  };
   results = null;
+  searchControls();
   pageRequest++;
   scroller.setAttribute('aria-busy', 'true');
   $('#empty').hidden = true;
@@ -425,6 +495,7 @@ function filterRows(delay = false) {
       const filtered = await compute('search', args, { signal, progress });
       if (signal.aborted) return;
       results = filtered;
+      searchControls();
       renderPage(page);
     } catch (error) {
       if (signal.aborted) return;
@@ -437,7 +508,7 @@ function filterRows(delay = false) {
   else search();
 }
 
-function tableRow({ id, values }, header = false) {
+function tableRow({ id, values, locked }, header = false) {
   const tr = element('tr');
   const tag = header ? 'th' : 'td';
   tr.append(element(tag, header ? '#' : id + 1 - Number(hasHeaders)));
@@ -450,17 +521,22 @@ function tableRow({ id, values }, header = false) {
     button.title = value.slice(0, 500);
     if (isExample && !header && column === 0 && brands.has(value)) button.append(icon(value, true));
     const text = element('span', value.slice(0, 500) || (header ? 'Sütun ' + (j + 1) : ''));
-    if (needsFormulaGuard(value)) {
+    const sensitive = !header && rowFilter === 'sensitive' && sensitiveKinds(value);
+    const guarded = needsFormulaGuard(value);
+    if (guarded || sensitive) {
       const badge = element('span');
-      badge.className = 'guarded';
-      badge.append(icon('shield-check'), text);
+      if (guarded) badge.classList.add('guarded');
+      if (sensitive) badge.classList.add('sensitive');
+      badge.append(icon(sensitive ? 'scan-line' : 'shield-check'), text);
       button.append(badge);
-      button.title = 'Korunan hücre · ' + button.title;
+      button.title =
+        (sensitive ? 'Olası hassas veri · ' : '') + (guarded ? 'Korunan hücre · ' : '') + button.title;
     } else button.append(text);
-    if (masked.has(column) && !header) {
+    if (!header && (masked.has(column) || locked?.has(column))) {
       button.replaceChildren(icon('lock-keyhole'), text);
       button.disabled = true;
-      button.title = 'Bu sütun maskelendi';
+      button.title = masked.has(column) ? 'Bu sütun maskelendi' : 'Hassas veriler maskelendi';
+      cell.classList.add('masked');
       cell.append(button);
     } else if (id >= 0) {
       button.onclick = () => edit(id, column);
@@ -492,8 +568,8 @@ async function renderPage(index, keepColumns = false) {
     if (request === pageRequest) scroller.removeAttribute('aria-busy');
   }
   if (request !== pageRequest) return;
-  if (onlyProtected && visible.length && !keepColumns && columns.length > columnWindow) {
-    const match = visible[0].values.findIndex(needsFormulaGuard);
+  if (rowFilter && visible.length && !keepColumns && columns.length > columnWindow) {
+    const match = visible[0].values.findIndex(rowFilter === 'sensitive' ? sensitiveKinds : needsFormulaGuard);
     if (match !== -1) columnStart = Math.floor(match / columnWindow) * columnWindow;
   }
   const end = Math.min(columns.length, columnStart + columnWindow);
@@ -526,8 +602,8 @@ async function renderPage(index, keepColumns = false) {
   }
   scroller.scrollTop = 0;
   updateEdges();
-  if (onlyProtected) {
-    const guarded = $('tbody .guarded');
+  if (rowFilter) {
+    const guarded = $('tbody .' + rowFilter);
     if (guarded) {
       const rect = guarded.getBoundingClientRect();
       const bounds = scroller.getBoundingClientRect();
@@ -559,6 +635,34 @@ function revise(update) {
   );
 }
 
+function remember(update) {
+  history.push(update);
+  if (history.length > 30) history.shift();
+}
+
+function replaceView(model) {
+  clearFilters();
+  columnStart = 0;
+  scroller.scrollLeft = 0;
+  updateOutput(model);
+}
+
+async function applyRules(next) {
+  const before = table.options;
+  if (
+    ['unique', 'hasHeaders', 'personal', 'trim', 'dropEmpty'].every((key) => next[key] === before[key]) &&
+    before.columns.length === next.columns.length &&
+    before.columns.every((j, i) => j === next.columns[i]) &&
+    before.masked.size === next.masked.size &&
+    [...before.masked].every((j) => next.masked.has(j))
+  )
+    return;
+  const model = await revise({ options: next });
+  remember({ options: before });
+  replaceView(model);
+  notify('Değişiklikler uygulandı. Geri alabilirsiniz.');
+}
+
 async function edit(id, column) {
   const current = table;
   const label = id === 0 && hasHeaders ? 'Başlık' : id + 1 - Number(hasHeaders) + '. satır';
@@ -583,8 +687,7 @@ async function edit(id, column) {
     if (area.value === original) return;
     if (area.value.includes('\0')) throw new Error('Hücrede geçersiz bir karakter var.');
     const model = await revise({ change: { id, column, value: area.value } });
-    history.push({ id, column, value: table.edits.get(id)?.get(column) });
-    if (history.length > 30) history.shift();
+    remember({ change: { id, column, value: table.edits.get(id)?.get(column) } });
     updateOutput(model);
     notify('Hücre güncellendi.');
   });
@@ -593,26 +696,55 @@ async function edit(id, column) {
 $('#undo').onclick = async () => {
   if (!history.length || working()) return;
   try {
-    const model = await revise({ change: history.at(-1) });
+    const step = history.at(-1);
+    const model = await revise(step);
     history.pop();
-    updateOutput(model);
-    notify('Son hücre düzenlemesi geri alındı.');
+    if (step.options) replaceView(model);
+    else updateOutput(model);
+    notify('Son düzenleme geri alındı.');
   } catch (error) {
     presentError(error);
   }
 };
 
-$('#changes').onclick = () => $('#columns').click();
+$('#inspect').onclick = () =>
+  openInspection(table, modal, {
+    apply: applyRules,
+    review() {
+      dialog.close();
+      showRows('sensitive');
+    },
+    report(button) {
+      const csv = formatCsv(inspectionRows(table), options);
+      downloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'safeexport-kontrol.csv', button);
+      dialog.close();
+    },
+  });
+$('#changes').onclick = () => {
+  if (masked.size || columns.length !== table.width) $('#columns').click();
+  else if (
+    table.sources &&
+    !unique &&
+    !table.options.personal &&
+    !table.options.trim &&
+    !table.options.dropEmpty
+  ) {
+    const list = element('div');
+    list.className = 'source-list';
+    for (const source of table.sources) {
+      const row = element('p');
+      row.append(element('span', source.name), element('b', number(source.count) + ' satır'));
+      list.append(row);
+    }
+    modal('Kaynak dosyalar', [
+      element('p', 'Tablodaki dosya sırası ve başlıklar hariç kaynak satırları.'),
+      list,
+    ]);
+  } else $('#inspect').click();
+};
 $('#columns').onclick = () => {
-  function check(value, label) {
-    const box = element('input');
-    box.type = 'checkbox';
-    box.checked = value;
-    const wrapper = element('label');
-    wrapper.append(box, element('span', label));
-    return { box, wrapper };
-  }
   const header = check(hasHeaders, 'İlk satırı başlık olarak göster');
+  header.box.disabled = !!table.sources;
   const dedup = check(unique, 'Çıktıda aynı olan satırların yalnızca ilkini tut');
   const list = element('div');
   list.className = 'choices';
@@ -674,7 +806,8 @@ $('#columns').onclick = () => {
     [
       element(
         'p',
-        'Seçili sütunlar dışa aktarılır. Maskelenen sütunlardaki dolu hücreler [GİZLİ] olur. Başlıklar olduğu gibi kalır.',
+        'Seçili sütunlar dışa aktarılır. Maskelenen sütunlardaki dolu hücreler [GİZLİ] olur. Başlıklar olduğu gibi kalır.' +
+          (table.sources ? ' Birleştirilmiş dosyalarda başlık zorunludur.' : ''),
       ),
       header.wrapper,
       dedup.wrapper,
@@ -686,18 +819,13 @@ $('#columns').onclick = () => {
     async () => {
       if (!kept.size) throw new Error('En az bir sütun seçin.');
       const selected = Array.from(kept).sort((a, b) => a - b);
-      const model = await revise({
-        options: {
-          columns: selected,
-          masked: new Set(selected.filter((i) => hidden.has(i))),
-          hasHeaders: header.box.checked,
-          unique: dedup.box.checked,
-        },
+      await applyRules({
+        ...table.options,
+        columns: selected,
+        masked: new Set(selected.filter((i) => hidden.has(i))),
+        hasHeaders: header.box.checked,
+        unique: dedup.box.checked,
       });
-      clearFilters();
-      columnStart = 0;
-      scroller.scrollLeft = 0;
-      updateOutput(model);
     },
   );
 };
@@ -738,12 +866,7 @@ $('#report').onclick = () => {
     ),
   );
   if (unsearched(table, true).total) {
-    modal('Formül koruması', items, 'Korunan satırları göster', () => {
-      if (!csvView.hidden) switchView(false);
-      clearFilters();
-      onlyProtected = true;
-      filterRows();
-    });
+    modal('Formül koruması', items, 'Korunan satırları göster', () => showRows('guarded'));
   } else modal('Formül koruması', items);
 };
 
@@ -758,15 +881,29 @@ $('#find').onclick = () => {
   if (!csvView.hidden || query.hidden) return showSearch();
   query.hidden = true;
   query.value = '';
+  searchScope = { column: null, exact: false };
   page = 0;
   filterRows();
 };
+$('#search-config').onclick = () =>
+  searchOptions(table, searchScope, modal, (scope) => {
+    searchScope = scope;
+    page = 0;
+    filterRows();
+    dialog.addEventListener('close', () => query.focus(), { once: true });
+  });
 query.oninput = () => {
   page = 0;
   filterRows(true);
 };
-$('#clear').onclick = $('#guardFilter').onclick = () => {
-  if (onlyProtected) scroller.scrollLeft = 0;
+$('#guardFilter').onclick = () => {
+  rowFilter = null;
+  page = 0;
+  scroller.scrollLeft = 0;
+  filterRows();
+};
+$('#clear').onclick = () => {
+  if (rowFilter) scroller.scrollLeft = 0;
   clearFilters();
   filterRows();
 };
@@ -815,6 +952,17 @@ $('#expand').onclick = () => {
 };
 document.addEventListener('keydown', (event) => {
   if (working() || dialog.open || sheet.open || event.defaultPrevented || event.isComposing) return;
+  if (
+    event.key.toLowerCase() === 'z' &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !isEditing(event) &&
+    history.length
+  ) {
+    event.preventDefault();
+    $('#undo').click();
+  }
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditing(event)) {
     event.preventDefault();
     showSearch();
@@ -896,12 +1044,16 @@ $('#copy').onclick = async () => {
   }
 };
 
-function exportName() {
-  const filename = $('#name')
-    .value.trim()
+function safeBase(value) {
+  return value
+    .trim()
     .replace(/\.csv$/i, '')
     .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]/gu, '_')
     .replace(/[. ]+$/, '');
+}
+
+function exportName() {
+  const filename = safeBase($('#name').value);
   if (!filename) {
     if (compact.matches && !sheet.open) $('#options').click();
     $('#name').focus();
@@ -911,31 +1063,36 @@ function exportName() {
   return filename + '.csv';
 }
 
+async function downloadCsv(model, format, filename, button) {
+  const blob = model.memory
+    ? new Blob([model === table ? smallOutput.csv : memorySection(model, format).csv], {
+        type: 'text/csv;charset=utf-8',
+      })
+    : await task('CSV hazırlanıyor', true, (context) => exportBlob(model, format, context));
+  downloadFile(blob, filename, button);
+}
+
+function downloadFile(blob, filename, button) {
+  const link = element('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  if (sheet.open) sheet.close();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  confirmExport(button, filename.length <= 32 ? filename + ' indiriliyor.' : 'CSV indirmesi başlatıldı.');
+}
+
 $('#download').onclick = async () => {
   const filename = exportName();
   if (!filename) return;
   try {
-    const blob = smallOutput
-      ? new Blob([smallOutput.csv], { type: 'text/csv;charset=utf-8' })
-      : await task('CSV hazırlanıyor', true, (context) => exportBlob(table, options, context));
-    const link = element('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-    if (sheet.open) sheet.close();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    confirmExport(
-      $('#download'),
-      filename.length <= 32 ? filename + ' indiriliyor.' : 'CSV indirmesi başlatıldı.',
-    );
+    await downloadCsv(table, options, filename, $('#download'));
   } catch (error) {
     presentError(error);
   }
 };
 
-function offerDownload(error) {
-  if (error.name === 'AbortError') return;
-  if (error.name === 'NotReadableError' || error.name === 'NotFoundError') return presentError(error);
+function diskError(error) {
   const reasons = {
     QuotaExceededError:
       'Seçilen konumda yeterli alan yok veya tarayıcının depolama kotası doldu. Başka bir konum deneyebilirsiniz.',
@@ -944,11 +1101,16 @@ function offerDownload(error) {
     NoModificationAllowedError:
       'Dosya başka bir uygulamada açık olabilir. Farklı bir adla kaydetmeyi deneyin.',
   };
-  const reason = reasons[error.name] || 'Dosya yazılamadı. Yazma iznini ve boş alanı kontrol edin.';
+  return reasons[error.name] || 'Dosya yazılamadı. Yazma iznini ve boş alanı kontrol edin.';
+}
+
+function offerDownload(error) {
+  if (error.name === 'AbortError') return;
+  if (error.name === 'NotReadableError' || error.name === 'NotFoundError') return presentError(error);
   modal(
     'Dosya kaydedilemedi',
     [
-      element('p', reason),
+      element('p', diskError(error)),
       element('p', 'Tablonuz açık. Aynı CSV’yi tarayıcınızla indirmeyi deneyebilirsiniz.'),
     ],
     'CSV indir',
@@ -959,29 +1121,88 @@ function offerDownload(error) {
   );
 }
 
+async function saveCsv(model, format, filename, button) {
+  const handle = await window.showSaveFilePicker({
+    suggestedName: filename,
+    types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }],
+  });
+  await task('Diske yazılıyor', true, async (context) => {
+    try {
+      const writable = await handle.createWritable();
+      await writeCsv(model, format, writable, context);
+    } catch (error) {
+      if (error.name === 'AbortError' && !context.signal.aborted)
+        throw new Error('Dosya yazma işlemi yarıda kesildi. Yazma iznini ve boş alanı kontrol edin.');
+      throw error;
+    }
+  });
+  if (sheet.open) sheet.close();
+  confirmExport(button, 'CSV diske kaydedildi.');
+}
+
 $('#saveDisk').onclick = async () => {
   const filename = exportName();
   if (!filename) return;
   try {
-    const handle = await window.showSaveFilePicker({
-      suggestedName: filename,
-      types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }],
-    });
-    await task('Diske yazılıyor', true, async (context) => {
-      try {
-        const writable = await handle.createWritable();
-        await writeCsv(table, options, writable, context);
-      } catch (error) {
-        if (error.name === 'AbortError' && !context.signal.aborted)
-          throw new Error('Dosya yazma işlemi yarıda kesildi. Yazma iznini ve boş alanı kontrol edin.');
-        throw error;
-      }
-    });
-    if (sheet.open) sheet.close();
-    confirmExport($('#saveDisk'), 'CSV diske kaydedildi.');
+    await saveCsv(table, options, filename, $('#saveDisk'));
   } catch (error) {
     offerDownload(error);
   }
+};
+
+$('#export-results').onclick = () => {
+  if (!results?.total || !(rowFilter || query.value)) return;
+  // Snapshot membership and format when the person reviews the scope.
+  // A failed disk write can only retry this selection, never the full file.
+  const subset = matchingTable(table, results);
+  const format = options;
+  const name = element('input');
+  const label = element('label', 'Dosya adı');
+  name.id = label.htmlFor = 'subset-name';
+  name.value = (safeBase($('#name').value) || 'veri') + '-sonuclar';
+  name.maxLength = 135;
+  const field = element('div');
+  field.className = 'input';
+  field.append(name, element('span', '.csv'));
+  const disk = check(false, 'Doğrudan diske kaydet');
+  disk.wrapper.hidden = $('#saveDisk').hidden;
+  disk.box.id = 'subset-disk';
+  disk.box.onchange = () => ($('#confirm').textContent = disk.box.checked ? 'Diske kaydet…' : 'CSV indir');
+  const info = element(
+    'p',
+    (rowFilter === 'sensitive' ? 'Bu satırlarda maskelenmemiş olası hassas veriler var. ' : '') +
+      'Tüm sayfalardaki eşleşmeler dahil edilir. ' +
+      (hasHeaders ? 'Başlık satırı korunur. ' : '') +
+      'Geçerli maskeleme ve dışa aktarma ayarları kullanılır.',
+  );
+  modal(
+    'Sonuçları aktar',
+    [
+      element('h3', number(results.total) + ' eşleşen satır · ' + number(columns.length) + ' sütun'),
+      info,
+      label,
+      field,
+      disk.wrapper,
+    ],
+    'CSV indir',
+    async () => {
+      const base = safeBase(name.value);
+      if (!base) {
+        name.focus();
+        throw new Error('Bir dosya adı girin.');
+      }
+      const submit = $('#export-results');
+      if (!disk.box.checked) return downloadCsv(subset, format, base + '.csv', submit);
+      try {
+        await saveCsv(subset, format, base + '.csv', submit);
+      } catch (error) {
+        if (['AbortError', 'NotReadableError', 'NotFoundError'].includes(error.name)) throw error;
+        disk.box.checked = false;
+        disk.box.onchange();
+        throw new Error(diskError(error) + ' Aynı sonuçlar için CSV indir seçeneğini deneyin.');
+      }
+    },
+  );
 };
 
 function readSource(file, delimiter) {
@@ -1076,8 +1297,30 @@ async function openFile(file) {
     importDialog('', file.name, error.message, file);
   }
 }
+function selectFiles(files) {
+  if (working() || dialog.open || sheet.open) return;
+  if (files.length === 1) return openFile(files[0]);
+  // Reusing a raw source must never undo somebody's masks or corrections.
+  // Only offer an untouched, header-based single file, with explicit opt-in.
+  const reuse =
+    !files.length &&
+    !isExample &&
+    table.file?.name &&
+    !table.sources &&
+    hasHeaders &&
+    !table.edits.size &&
+    !masked.size &&
+    columns.length === table.width &&
+    !unique &&
+    !table.options.trim &&
+    !table.options.dropEmpty &&
+    !table.options.personal;
+  const current = reuse ? { file: table.file, delimiter: table.delimiter } : null;
+  openMerge(files, modal, load, !isExample || !!history.length, current);
+}
+$('#merge').onclick = () => selectFiles([]);
 $('#file').onchange = (event) => {
-  openFile(event.target.files[0]);
+  if (event.target.files.length) selectFiles(Array.from(event.target.files));
   event.target.value = '';
 };
 document.addEventListener('dragover', (event) => {
@@ -1093,8 +1336,7 @@ document.addEventListener('drop', (event) => {
   event.preventDefault();
   $('#drop').hidden = true;
   if (working() || dialog.open || sheet.open) return;
-  if (event.dataTransfer.files.length !== 1) return notify('Tek bir dosya bırakın.');
-  openFile(event.dataTransfer.files[0]);
+  if (event.dataTransfer.files.length) selectFiles(Array.from(event.dataTransfer.files));
 });
 $('#restore').onclick = () =>
   modal(
@@ -1105,25 +1347,30 @@ $('#restore').onclick = () =>
   );
 $('#help').onclick = () =>
   modal('SafeExport kılavuzu', [
-    element('h3', '1. Verinizi açın'),
+    element('h3', '1. Açın veya birleştirin'),
     element(
       'p',
-      'UTF-8 CSV, TSV veya TXT dosyası bırakın ya da bir tablodan kopyaladığınız verileri yapıştırın. Tüm satırlar aynı sayıda sütun içermeli.',
+      'UTF-8 CSV, TSV veya TXT dosyası seçin ya da tabloyu yapıştırın. Birden fazla dosya seçerseniz aynı başlıkları taşıyan sütunlar ilk dosyaya göre sıralanır. Ayırıcıyı her dosya için değiştirebilirsiniz.',
     ),
-    element('h3', '2. İnceleyin ve düzenleyin'),
+    element('h3', '2. Başlıkları ve hücreleri kontrol edin'),
     element(
       'p',
-      'Düzenlemek için bir hücreye dokunun. Sütun simgesinden sütunları maskeleyin veya yinelenen satırları kaldırın. Başlık seçimini kontrol edin. Maske başlıklara uygulanmaz. Kalkanlı hücrelerin başına çıktıda kesme işareti eklenir.',
+      'Sütunlar bölümünde ilk satırın başlık olup olmadığını kontrol edin. Başlıklar maskelenmez. Sütunları gizleyebilir, hücreye dokunarak değerini değiştirebilir ve son 30 düzenlemeyi geri alabilirsiniz. Klavye kısayolu Ctrl+Z veya ⌘Z.',
     ),
-    element('h3', '3. Çıktıyı kontrol edin'),
+    element('h3', '3. Verileri temizleyin'),
     element(
       'p',
-      'Büyüteçle veya / tuşuyla tabloda arama yapın. Arama yalnızca görünümü filtreler. CSV sekmesinde büyük tabloları bölüm bölüm inceleyin. Excel sütunları ayırmıyorsa noktalı virgülü deneyin.',
+      'Veri kontrolü → Tabloda gör ile olası hassas verileri inceleyin. Tarama yanılabilir. Tür seçip Uygula dediğinizde eşleşen hücrenin tamamı maskelenir. Boşlukları kırpabilir, boş satırları ve tekrarları çıkarabilirsiniz. Raporu indir yalnızca sayıları ve uygulanan kuralları içerir.',
     ),
-    element('h3', '4. Dosyayı kaydedin'),
+    element('h3', '4. Hangi satırları aktaracağınızı seçin'),
     element(
       'p',
-      'CSV indir tüm çıktıyı kaydeder. Büyük dosyalarda tarayıcınız destekliyorsa Diske kaydet seçeneğiyle yeni bir dosyaya parça parça yazabilirsiniz. Pano, bellek ve boş disk alanı cihazınıza bağlıdır.',
+      'Büyüteç veya / ile arayın. Arama ayarlarında sütun ve tam eşleşme seçebilirsiniz. Sonuçları aktar, tüm sayfalardaki eşleşmeleri kaydeder. CSV sekmesi, kopyalama ve ana indirme düğmesi tüm tabloyu kapsar.',
+    ),
+    element('h3', '5. CSV’yi gözden geçirin'),
+    element(
+      'p',
+      'Kalkanlı değerlerin başına çıktıda kesme işareti eklenir. Excel sütunları ayırmıyorsa noktalı virgülü deneyin. Desteklenen tarayıcılarda büyük çıktıları Diske kaydet ile yeni bir dosyaya yazabilirsiniz.',
     ),
     element(
       'p',

@@ -1,5 +1,7 @@
 import { formatCsv, needsFormulaGuard } from '../dist/format.js';
 import { fileBlocks, READ_SIZE, readBlock } from './import.js';
+import { mergeBlocks, readMergedBlock } from './merge.js';
+import { inspection, collectInspection } from './inspection.js';
 import { cellValue, project, projectRow } from './projection.js';
 
 import { bits, has, set, findDuplicates } from './duplicates.js';
@@ -9,7 +11,9 @@ async function loadRows(table, block) {
   if (table.memory) return table.memory;
   const previous = cache.get(table);
   if (previous?.block === block) return previous.rows;
-  const rows = await readBlock(table.file, block, table.delimiter, table.width);
+  const rows = table.sources
+    ? await readMergedBlock(table, block)
+    : await readBlock(table.file, block, table.delimiter, table.width);
   cache.set(table, { block, rows });
   return rows;
 }
@@ -27,19 +31,23 @@ function describe(table, range, rows, dropped) {
     const labels = rows[0].map((_, j) => cellValue(rows[0], 0, j, edits).slice(0, 500));
     table.labels = structuredClone(labels);
   }
-  const { data, indices, protectedRows, protectedCount } = project(rows, options, {
+  const audit = inspection();
+  const { data, indices, protectedRows, protectedCount, reviewRows, pendingCount } = project(rows, options, {
+    audit,
     first,
     edits,
     skip: dropped ? (i) => has(dropped, i) : null,
   });
   const kept = data.length === rows.length ? null : bits(rows.length);
   const guarded = protectedCount ? bits(rows.length) : null;
+  const sensitive = pendingCount ? bits(rows.length) : null;
   // One bit per nonnumeric column keeps block metadata small on very wide files.
   const textColumns = bits(options.columns.length);
   const report = [];
   for (let i = 0; i < data.length; i++) {
     const id = indices[i];
     if (kept) set(kept, id - first);
+    if (reviewRows.has(i)) set(sensitive, id - first);
     if (!options.hasHeaders || id > 0) {
       for (let j = 0; j < options.columns.length; j++) {
         const value = data[i][j];
@@ -62,6 +70,7 @@ function describe(table, range, rows, dropped) {
   }
   return {
     ...range,
+    audit,
     length: rows.length,
     count: data.length,
     kept,
@@ -69,6 +78,9 @@ function describe(table, range, rows, dropped) {
     textColumns,
     protectedCount,
     guardRows: protectedRows.size,
+    sensitive,
+    pendingCount,
+    reviewRows: reviewRows.size,
     // A short slice can keep the entire decoded source block alive in V8.
     // Detach the few samples retained for incremental report updates.
     report: report.length ? structuredClone(report) : report,
@@ -79,6 +91,11 @@ function finish(table) {
   const { blocks, options } = table;
   table.length = blocks.reduce((total, block) => total + block.length, 0);
   table.count = blocks.reduce((total, block) => total + block.count, 0);
+  if (!table.count)
+    throw new Error('Bu seçimle tabloda hiç kayıt kalmıyor. Temizleme ayarlarını kontrol edin.');
+  table.firstOutput = blocks.find((block) => block.count).first;
+  table.audit = collectInspection(blocks);
+  table.pendingCount = blocks.reduce((total, block) => total + block.pendingCount, 0);
   table.protectedCount = blocks.reduce((total, block) => total + block.protectedCount, 0);
   table.numeric = options.columns.map((_, j) => blocks.every((block) => !has(block.textColumns, j)));
   table.report = [];
@@ -99,12 +116,15 @@ function finish(table) {
   return table;
 }
 
-export async function openTable({ file, delimiter = 'auto', data }, context = {}) {
+export async function openTable({ file, delimiter = 'auto', data, sources, addSource }, context = {}) {
   const table = { file, delimiter, edits: new Map(), blocks: [] };
-  const input = data
-    ? [{ rows: data, start: 0, end: 0, first: 0, delimiter: ',' }]
-    : fileBlocks(file, delimiter, context);
-  for await (const { rows, start, end, first, delimiter: detected } of input) {
+  if (sources) table.sources = sources.map((part) => ({ ...part }));
+  const input = sources
+    ? mergeBlocks(table, addSource, context)
+    : data
+      ? [{ rows: data, start: 0, end: 0, first: 0, delimiter: ',' }]
+      : fileBlocks(file, delimiter, context);
+  for await (const { rows, start, end, first, source, delimiter: detected } of input) {
     if (!first) {
       table.delimiter = detected;
       table.width = rows[0].length;
@@ -112,12 +132,16 @@ export async function openTable({ file, delimiter = 'auto', data }, context = {}
         columns: rows[0].map((_, j) => j),
         masked: new Set(),
         unique: false,
-        hasHeaders: rows.length > 1 || end < (file?.size ?? 0),
+        personal: 0,
+        trim: false,
+        dropEmpty: false,
+        hasHeaders: !!sources || rows.length > 1 || end < (file?.size ?? 0),
       };
-      if (data || (file.size <= READ_SIZE && file.size === end)) table.memory = rows;
+      if (data || (!sources && file.size <= READ_SIZE && file.size === end)) table.memory = rows;
     }
-    table.blocks.push(describe(table, { start, end, first }, rows));
+    table.blocks.push(describe(table, { start, end, first, source }, rows));
   }
+  context.signal?.throwIfAborted();
   return finish(table);
 }
 
@@ -125,6 +149,8 @@ export async function openTable({ file, delimiter = 'auto', data }, context = {}
 // unchanged. A normal edit only revisits the block that contains the cell.
 export async function reviseTable({ table: previous, options, change }, context = {}) {
   const table = { ...previous, blocks: [], options: options ?? previous.options };
+  if (table.sources && !table.options.hasHeaders)
+    throw new Error('Birleştirilmiş dosyalarda başlık satırı gereklidir.');
   if (change) {
     const { id, column, value } = change;
     const row = new Map(table.edits.get(id));
@@ -145,7 +171,7 @@ export async function reviseTable({ table: previous, options, change }, context 
       : null;
   for (const [k, block] of previous.blocks.entries()) {
     context.signal?.throwIfAborted();
-    const { first, start, end } = block;
+    const { first, start, end, source } = block;
     if (
       change &&
       !options &&
@@ -156,7 +182,7 @@ export async function reviseTable({ table: previous, options, change }, context 
       continue;
     }
     const rows = await loadRows(previous, block);
-    table.blocks.push(describe(table, { first, start, end }, rows, duplicates?.[k]));
+    table.blocks.push(describe(table, { first, start, end, source }, rows, duplicates?.[k]));
     if (duplicates)
       context.progress?.(
         (2 * previous.length + first + rows.length) / 3,
@@ -172,7 +198,13 @@ function included(block, i) {
   return !block.kept || has(block.kept, i);
 }
 
-// Precomputed guard flags make the protected-only filter instantaneous.
+// Review uses output membership. Dropped duplicates, whole-column masks and
+// cells already redacted by another matching rule must not resurface here.
+export function pendingReview(table) {
+  const parts = table.blocks.map((block) => ({ count: block.reviewRows, mask: block.sensitive }));
+  return { parts, total: parts.reduce((sum, part) => sum + part.count, 0) };
+}
+
 export function unsearched(table, onlyProtected = false) {
   let total = 0;
   const parts = table.blocks.map((block) => {
@@ -185,29 +217,43 @@ export function unsearched(table, onlyProtected = false) {
   return { total, parts };
 }
 
-export async function searchTable({ table, query, onlyProtected }, context = {}) {
+export async function searchTable(
+  { table, query, onlyProtected, onlySensitive, column = null, exact = false },
+  context = {},
+) {
   const needle = query.toLocaleLowerCase('tr');
-  if (!needle) return unsearched(table, onlyProtected);
+  const selection = onlySensitive ? pendingReview(table) : unsearched(table, onlyProtected);
+  if (!needle) return selection;
+  const field = column === null ? -1 : table.options.columns.indexOf(column);
+  if (column !== null && field === -1) throw new Error('Aranan sütun artık seçili değil.');
+  const matches = (value) => {
+    const folded = value.toLocaleLowerCase('tr');
+    return exact ? folded === needle : folded.includes(needle);
+  };
   const parts = [];
   let total = 0;
-  for (const block of table.blocks) {
+  for (const [k, block] of table.blocks.entries()) {
     context.signal?.throwIfAborted();
     let count = 0,
       mask = null;
-    if (block.count && (!onlyProtected || block.guarded)) {
+    const part = selection.parts[k];
+    if (part.count) {
       const rows = await loadRows(table, block);
       for (let i = 0; i < block.length; i++) {
         const id = block.first + i;
-        if (
-          (!id && table.options.hasHeaders) ||
-          !included(block, i) ||
-          (onlyProtected && !has(block.guarded, i))
-        )
+        if ((!id && table.options.hasHeaders) || !included(block, i) || (part.mask && !has(part.mask, i)))
           continue;
         const projected = projectRow(rows[i], id, table.options, table.edits);
         // NUL is rejected in inputs and edits. Fold once per row and keep
         // matches from crossing column boundaries.
-        if (!projected.join('\0').toLocaleLowerCase('tr').includes(needle)) continue;
+        if (
+          field >= 0
+            ? !matches(projected[field])
+            : exact
+              ? !projected.some(matches)
+              : !matches(projected.join('\0'))
+        )
+          continue;
         mask ??= bits(block.length);
         set(mask, i);
         count++;
@@ -218,6 +264,34 @@ export async function searchTable({ table, query, onlyProtected }, context = {})
     context.progress?.(block.end, table.file?.size);
   }
   return { total, parts };
+}
+
+// An explicit export of the current search. Keep the header exactly once,
+// including when all matching rows occur in later blocks. A stale or empty
+// selection must never fall back to exporting all data.
+export function matchingTable(table, filter) {
+  if (!filter?.total || filter.parts.length !== table.blocks.length)
+    throw new Error('İndirilecek arama sonucu yok.');
+  const blocks = [];
+  for (const [k, part] of filter.parts.entries()) {
+    const block = table.blocks[k];
+    const header = !block.first && table.options.hasHeaders;
+    const count = part.count + Number(header);
+    if (!count) continue;
+    if (part.count && !part.mask) throw new Error('Sonuçları indirmek için önce filtre uygulayın.');
+    let kept = part.mask;
+    if (header) {
+      kept = part.count ? part.mask.slice() : bits(block.length);
+      set(kept, 0);
+    }
+    blocks.push({ ...block, kept, count });
+  }
+  return {
+    ...table,
+    blocks,
+    firstOutput: blocks[0].first,
+    count: filter.total + Number(table.options.hasHeaders),
+  };
 }
 
 export async function readPage(table, filter, skip, limit) {
@@ -237,7 +311,11 @@ export async function readPage(table, filter, skip, limit) {
         skip--;
         continue;
       }
-      visible.push({ id, values: projectRow(rows[i], id, table.options, table.edits) });
+      const meta = table.options.personal ? { locked: new Set() } : undefined;
+      const item = { id, values: projectRow(rows[i], id, table.options, table.edits, meta) };
+      const locked = meta?.locked;
+      if (locked?.size) item.locked = locked;
+      visible.push(item);
       if (visible.length === limit) return visible;
     }
   }
@@ -252,7 +330,10 @@ function encodeBlock(table, block, rows, options) {
   for (let i = 0; i < rows.length; i++) {
     if (included(block, i)) data.push(projectRow(rows[i], block.first + i, table.options, table.edits));
   }
-  return formatCsv(data, { ...options, byteOrderMark: !block.first && (options.byteOrderMark ?? true) });
+  return formatCsv(data, {
+    ...options,
+    byteOrderMark: block.first === table.firstOutput && (options.byteOrderMark ?? true),
+  });
 }
 
 export function memoryCsv(table, options) {

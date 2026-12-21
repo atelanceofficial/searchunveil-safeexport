@@ -17,10 +17,44 @@ npm run offline
 
 1. **Dosya yükle** ile UTF-8 kodlu CSV, TSV veya TXT dosyası seçin. Dosyayı sayfaya bırakabilir veya **Veri yapıştır** ile kopyaladığınız hücreleri ekleyebilirsiniz. Bir metin alanının dışındayken **Ctrl+V** ya da **⌘V** ile de yapıştırabilirsiniz. **Tabloyu aç** düğmesine bastığınızda yeni veri önceki tablonun yerini alır.
 2. Tabloda her değerin doğru sütunda olduğunu kontrol edin. Ayırıcı yanlış algılandıysa **Veri yapıştır** penceresindeki kaynak ayırıcıyı elle seçin. Dışa aktarma ayarlarındaki ayırıcı yalnızca çıktıyı değiştirir.
-3. **Tablo** görünümünde düzenlenecek hücreye dokunun. Son 30 düzenlemeyi geri alabilirsiniz. Büyüteçle veya **/** tuşuyla arama yapın. Sayfa aralığına dokunarak istediğiniz sayfaya geçebilirsiniz.
-4. **Sütunları yönet** simgesinden başlık seçimini kontrol edin. Başlıksız dosyalarda ilk satırı başlık olarak gösterme seçeneğini kapatın. Paylaşmak istemediğiniz sütunları kaldırın veya maskeleyin. Maske, dolu veri hücrelerini `[GİZLİ]` ile değiştirir. **Başlıkları maskelemez.** İsterseniz seçim ve maskeleme sonrasında aynı olan satırların yalnızca ilkini tutabilirsiniz.
+3. **Tablo** görünümünde düzenlenecek hücreye dokunun. Geri al okunu ya da bir metin alanının dışındayken **Ctrl+Z** veya **⌘Z** kısayolunu kullanabilirsiniz. Son 30 hücre veya kural değişikliği geri alınabilir. Yeni bir tablo açıldığında geçmiş sıfırlanır.
+4. **Sütunlar** bölümünden başlık seçimini kontrol edin. Başlıksız dosyalarda ilk satırı başlık olarak gösterme seçeneğini kapatın. Paylaşmak istemediğiniz sütunları çıkarın veya maskeleyin. Sütun maskesi dolu veri hücrelerini `[GİZLİ]` ile değiştirir. **Başlıklar maskelenmez.** Tek tek eşleşmeleri görmek ve temizleme kurallarını seçmek için **Veri kontrolü** bölümünü açın.
 5. **Formül koruması** bölümünden etkilenen hücreleri inceleyin. Masaüstündeki turuncu işaretler, çıktının hangi bölümlerinde korunan hücre bulunduğunu gösterir. Rapordaki kalem simgesi hücreyi düzenlemenizi sağlar. Çıktıda korunan metinlerin başına kesme işareti eklenir. **Korunan satırları göster** seçeneği tabloyu filtreler.
-6. Virgül, noktalı virgül veya sekme seçin. **CSV** görünümü seçiminizle birlikte güncellenir. Uzun satırları ekrana sığdıran düğme dosyaya satır sonu eklemez. Arama, sayfalama ve korunan satır filtresi yalnızca tablo görünümünü değiştirir. **CSV indir** ve kopyala düğmeleri seçili sütunlardaki tüm çıktı satırlarını içerir.
+6. Virgül, noktalı virgül veya sekme seçin. **CSV** görünümü seçiminizle birlikte güncellenir. Uzun satırları ekrana sığdıran düğme dosyaya satır sonu eklemez. **CSV indir** ve kopyala düğmeleri seçili sütunlardaki tüm çıktı satırlarını içerir. Yalnızca eşleşmeleri kaydetmek için **Sonuçları aktar** düğmesini kullanın.
+
+## İki örnek dosyayla deneyin
+
+1. **Dosyaları birleştir → İki örnek dosyayla dene** seçeneğini açın. Kasım dosyası virgülle ayrılmış bir CSV, aralık dosyası ise farklı sütun sırasına sahip bir TSV dosyasıdır. Dosya adlarını ekleme kutusunu boş bırakıp **Birleştir** düğmesine basın.
+2. **Veri kontrolü → Tabloda gör** ile 7 olası hassas hücreyi inceleyin. Tekrar **Veri kontrolü** bölümüne girin ve **Tümünü seç** düğmesiyle maskeleri işaretleyin.
+3. Üç temizleme seçeneğini de açıp **Uygula** düğmesine basın. Bir boş satır çıkar. İletişim alanları maskelenince ve şehir adının iki ucundaki boşluklar silinince iki A03 kaydı aynı hale gelir. Yalnızca ilki kalır. Sonuçta 8 veri satırı görürsünüz.
+4. **Veri kontrolü → Raporu indir** ile uygulanan kuralları ve sonuç sayılarını ayrı bir CSV’ye kaydedin. Ardından büyüteçle `izmir` arayın. Arama ayarlarında **Şehir** sütununu ve **Yalnızca tam hücre eşleşmeleri** seçeneğini işaretleyin. **Sonuçları aktar** ile A01, A03 ve B02 kayıtlarını kaydedin.
+
+## Kendi dosyalarınızı birleştirin
+
+**Dosya yükle** ile birden fazla dosya seçin veya dosyaları sayfaya sürükleyin. **Dosyaları birleştir** penceresi açıkken de listeye dosya bırakabilirsiniz. Tek tek ayırıcı seçebilir, sıralamayı oklarla değiştirebilir ve dosyaları listeden çıkarabilirsiniz. Yeni tablo yalnızca listedeki dosyalardan oluşturulur.
+
+Başlıklı tek bir dosyayı açtıysanız **Açık dosyayı ekle** ile onu yeniden seçmeden listeye alabilirsiniz. Bu seçenek tablo düzenlendiğinde veya maskelendiğinde gizlenir. Değişikliklerinizi birleştirmeye dahil etmek istiyorsanız önce düzenlenmiş CSV’yi kaydedin ve listeye bu yeni dosyayı ekleyin.
+
+Her dosyanın ilk satırında aynı başlıklar bulunmalıdır. Karşılaştırmada baştaki ve sondaki boşluklar yok sayılır, Unicode yazımı NFC biçimine getirilir. Büyük ve küçük harfler farklı kabul edilir. Boş, yinelenmiş veya eksik başlıklar düzeltilmelidir. Çıktının tek başlık satırı ve sütun sırası ilk dosyadan gelir. Her dosyanın veri satırları sırayla eklenir. Bir dosyada hata çıkarsa önceki açık tablo korunur.
+
+Kaynak adları kişisel bilgi içerebilir. **Dosya adlarını ayrı bir sütuna ekle** seçeneği başlangıçta kapalıdır. Açtığınızda bu sütun da temizleme ve tekrar karşılaştırmasına katılır. Sadece kaynak adı farklı olan iki satırın aynı sayılması için önce bu sütunu çıktıdan çıkarın.
+
+## Hassas verileri inceleyin ve temizleyin
+
+[Veri kontrolü ekranını örnek dosyalarla görüntüleyin.](inspection.png)
+
+**Veri kontrolü** yanındaki sayı, geçerli çıktıda henüz maskelenmemiş olası eşleşmeleri gösterir. Tarama e-posta, Türkiye telefon numarası, TR ile başlayan IBAN ve sıfırla başlamayan 11 basamaklı numara kalıplarını arar. Hesap veya kimlik doğrulaması yapmaz. Eşleşmeler hatalı veya eksik olabilir.
+
+- Başlıklar, çıkarılan veya tümüyle maskelenen sütunlar taranmaz. **Tabloda gör** eşleşen satırları filtreleyip hücreleri işaretler. Tür seçip **Uygula** düğmesine bastığınızda metin içinde tek bir eşleşme bile varsa hücrenin tamamı maskelenir. Kaynak dosya değişmez.
+- **Kenar boşluklarını kırp** hücrelerin iki ucundaki boşluk, sekme ve satır sonlarını temizler. İç kısımdaki boşluklar korunur. **Boş satırları çıkar** seçili alanların tamamı maskelemeden önce boşsa veya yalnızca boşluk karakterleri içeriyorsa satırı çıkarır.
+- **Tekrarları kaldır** seçili sütunları maskeleme ve kırpma sonrasında karşılaştırır. Birebir aynı satırlardan ilkini tutar. Kurallar filtreli görünümde de tüm tabloya uygulanır.
+- **Raporu indir** geçerli kuralları ve sayıları içerir. Dosya adları, başlıklar, arama terimleri ve hücre değerleri rapora yazılmaz. Tarama sayıları tekrarları ayıklamadan önce hesaplanır. Aynı hücre birkaç kalıpla eşleşebilir. Toplamda her hücre bir kez sayılır. Raporun çıktı bölümü, son tabloda kalan eşleşmeleri gösterir.
+
+## Yalnızca arama sonuçlarını kaydedin
+
+Büyüteç veya **/** ile arama yapın. Arama ayarlarından tek bir sütun veya tam hücre eşleşmesi seçebilirsiniz. Karşılaştırma Türkçe büyük ve küçük harf kurallarını kullanır. Maskelenmiş hücrelerde yalnızca maskeli metin aranır.
+
+**Sonuçları aktar** düğmesi tüm sayfalardaki eşleşmeleri ayrı bir dosyaya yazar. Telefonda bu düğme **Aktar** olarak görünebilir. Başlık açıksa bir kez eklenir. Dosya adı, ayırıcı ve BOM seçiminizi gözden geçirin. Filtre etkin olduğunda ana düğmede **Tümünü indir** yazar. Bu düğme, **CSV** görünümü ve kopyalama işlemi tüm çıktıyı kapsar.
 
 ## Telefonda kullanım
 

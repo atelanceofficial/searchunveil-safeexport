@@ -39,13 +39,18 @@ export async function findDuplicates(table, read, context = {}, budget = 16 * 10
   const { blocks, options, edits, length } = table;
   const possible = candidates(length);
   const dropped = blocks.map((block) => bits(block.length));
-  const key = (row, id) => JSON.stringify(projectRow(row, id, options, edits));
+  const key = (row, id) => {
+    const values = projectRow(row, id, options, edits);
+    return values && JSON.stringify(values);
+  };
   for (const block of blocks) {
     context.signal?.throwIfAborted();
     const rows = await read(block);
     for (let i = 0; i < rows.length; i++) {
       const id = block.first + i;
-      if (id || !options.hasHeaders) possible(key(rows[i], id), true);
+      if (!id && options.hasHeaders) continue;
+      const value = key(rows[i], id);
+      if (value) possible(value, true);
     }
     context.progress?.((block.first + block.length) / 3, length, 'Tekrarlar taranıyor');
   }
@@ -61,7 +66,7 @@ export async function findDuplicates(table, read, context = {}, budget = 16 * 10
       for (let i = Math.max(0, start - block.first); i < rows.length; i++) {
         if (has(dropped[k], i)) continue;
         const value = key(rows[i], block.first + i);
-        if (!possible(value, false)) continue;
+        if (!value || !possible(value, false)) continue;
         if (seen.has(value)) set(dropped[k], i);
         else if (room > 0) {
           seen.add(value);

@@ -2,6 +2,7 @@ import { chromium, webkit } from 'playwright-core';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { testCapacity } from './capacity.mjs';
+import { testWorkflows, interfaceMarkup } from './workflows.mjs';
 
 const browser = process.env.WEBKIT_PATH
   ? await webkit.launch({ executablePath: process.env.WEBKIT_PATH })
@@ -110,7 +111,7 @@ try {
   await click('#confirm');
   assert.equal(await text('#summary'), '1 hücre korundu');
   assert.equal(await page.locator('tbody tr').count(), 2);
-  assert.doesNotMatch(await text('body'), /@example/);
+  assert.doesNotMatch(await interfaceMarkup(page), /@example/);
   await page.keyboard.press('/');
   assert.equal(await page.locator('#query').evaluate((el) => el === document.activeElement), true);
   await page.fill('#query', 'example.org');
@@ -338,6 +339,7 @@ try {
   await tap('#copy');
   assert.equal(await text('#content pre'), large.data);
   await tap('#confirm');
+  await testWorkflows(page);
   await testCapacity(page);
   assert.deepEqual(errors, []);
   if (!process.env.STUDIO_URL)

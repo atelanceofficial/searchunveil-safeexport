@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
-      content="CSV verilerinizi cihazınızda inceleyin, formül risklerini azaltın ve düzenlediğiniz tabloyu indirin."
+      content="CSV ve TSV dosyalarını cihazınızda birleştirin, hassas verileri inceleyip maskeleyin ve seçtiğiniz kayıtları aktarın."
     />
     <title>SafeExport · Atelance</title>
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -54,7 +54,7 @@
       <section id="hero">
         <div class="intro">
           <h1>Güvenli dışa aktarım<span class="period">.</span></h1>
-          <p>CSV verilerinizi inceleyin ve hassas sütunları maskeleyin.</p>
+          <p>Dosyaları birleştirin, verileri temizleyin ve hassas bilgileri maskeleyin.</p>
         </div>
         <div class="actions">
           <button class="primary" id="open"><i data-icon="upload"></i>Dosya yükle</button>
@@ -65,6 +65,7 @@
         <input
           type="file"
           id="file"
+          multiple
           accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
           hidden
         />
@@ -130,9 +131,6 @@
             >
               <i data-icon="search"></i>
             </button>
-            <button id="columns" class="icon" title="Sütunları yönet" aria-label="Sütunları yönet">
-              <i data-icon="columns-3"></i><span>Sütunlar</span>
-            </button>
             <button
               id="expand"
               class="icon"
@@ -144,6 +142,30 @@
             </button>
           </div>
           <div class="review"></div>
+          <div class="data-tools" role="group" aria-label="Veri araçları">
+            <button
+              id="inspect"
+              class="quiet"
+              aria-haspopup="dialog"
+              title="Hassas verileri bul ve tabloyu temizle"
+            >
+              <i data-icon="scan-line"></i><span>Veri kontrolü</span>
+              <span id="hit-count" hidden></span>
+            </button>
+            <button id="columns" class="quiet" title="Sütunları yönet" aria-label="Sütunları yönet">
+              <i data-icon="columns-3"></i><span>Sütunlar</span>
+            </button>
+            <span class="space"></span>
+            <button
+              id="merge"
+              class="quiet"
+              aria-haspopup="dialog"
+              title="Dosyaları birleştir"
+              aria-label="Dosyaları birleştir"
+            >
+              <i data-icon="file-stack"></i><span><span class="wide-label">Dosyaları </span>birleştir</span>
+            </button>
+          </div>
           <button id="changes" hidden></button>
           <div id="csv-view" hidden>
             <div id="csv-nav" class="window-nav" hidden>
@@ -190,9 +212,30 @@
               placeholder="Tabloda ara…"
               hidden
             />
-            <button id="guardFilter" hidden><i data-icon="shield-check"></i>Korunanlar</button>
+            <button
+              id="search-config"
+              class="icon"
+              aria-label="Arama ayarları"
+              title="Arama ayarları"
+              aria-haspopup="dialog"
+              hidden
+            >
+              <i data-icon="list-filter"></i>
+            </button>
+            <button
+              id="guardFilter"
+              aria-label="Korunan satır filtresini kaldır"
+              title="Korunan satır filtresini kaldır"
+              hidden
+            >
+              <i data-icon="shield-check"></i><span>Korunanlar</span>
+            </button>
+            <button id="export-results" aria-haspopup="dialog" aria-label="Sonuçları aktar" hidden>
+              <i data-icon="file-down"></i><span><span>Sonuçları </span>aktar</span>
+            </button>
             <button id="clear" class="icon" aria-label="Filtreleri kapat"><i data-icon="x"></i></button>
           </div>
+          <p id="scope" hidden></p>
           <div class="table-frame">
             <button type="button" id="step" class="icon" aria-controls="table-scroll" hidden></button>
             <div id="table-scroll" class="scroll" role="region" tabindex="0" aria-label="Tablo">
@@ -250,7 +293,7 @@
             <span id="protection-map" aria-hidden="true"></span>
           </button>
           <div class="export">
-            <button class="primary" id="download"><i data-icon="download"></i>CSV indir</button>
+            <button class="primary" id="download"><i data-icon="download"></i><span>CSV indir</span></button>
             <button id="copy" aria-label="CSV kopyala" title="CSV kopyala"><i data-icon="copy"></i></button>
           </div>
           <button
@@ -299,7 +342,7 @@
         </div>
       </form>
     </dialog>
-    <div id="drop" hidden><i data-icon="upload"></i>Dosyanızı buraya bırakın</div>
+    <div id="drop" hidden><i data-icon="upload"></i>Dosyaları buraya bırakın</div>
     <div id="toast" role="status"></div>
   </body>
 </html>

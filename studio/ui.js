@@ -35,7 +35,13 @@ export function check(value, label) {
   return { box, wrapper };
 }
 
-export const number = (value) => value.toLocaleString('tr-TR');
+// All counts on the example page are below the grouping threshold. Avoid
+// starting the locale formatter until it affects the actual output.
+let countFormat;
+export const number = (value) =>
+  value >= 0 && value < 1000 && Number.isInteger(value)
+    ? String(value)
+    : (countFormat ??= new Intl.NumberFormat('tr-TR')).format(value);
 
 export function button(name, label, text) {
   const el = element('button');

@@ -1,10 +1,12 @@
 # Atelance SafeExport
 
-SafeExport, CSV dosyalarını tarayıcınızda düzenlemenize ve paylaşmadan önce kontrol etmenize yardımcı olur. Örnek rapordaki satırlar kurgusaldır.
+SafeExport, dosyalarınızı tarayıcıda açıp paylaşacağınız verileri seçmenize, hassas bilgileri maskelemenize ve sonucu CSV olarak kaydetmenize yardımcı olur. Örnek rapordaki satırlar kurgusaldır.
 
 ## Başlarken
 
-Elinizde `SafeExport.html` varsa dosyayı güncel bir tarayıcıda açın. İnternet bağlantısı gerekmez. Kaynak koddan oluşturmak için Node.js 22 veya üzerini kurun ve proje klasöründe şu komutları çalıştırın.
+Elinizde `SafeExport.html` varsa dosyayı güncel bir tarayıcıda açın. İnternet bağlantısı gerekmez. Web sürümünde **Kılavuz → Çevrimdışı sürümü indir** seçeneğiyle bu dosyayı kaydedebilirsiniz. Web sürümü ilk açılışta arayüzü tek istekte getirir. Excel, PDF, JSON ve belge okuyucularını kullanıldıklarında aynı sunucudan alır. Dosyanız ve verileriniz cihazınızda kalır.
+
+Kaynak koddan oluşturmak için Node.js 22 veya üzerini kurun ve proje klasöründe şu komutları çalıştırın.
 
 ```sh
 npm ci
@@ -15,8 +17,8 @@ npm run offline
 
 ## İlk dışa aktarım
 
-1. **Dosya yükle** ile UTF-8 kodlu CSV, TSV veya TXT dosyası seçin. Dosyayı sayfaya bırakabilir veya **Veri yapıştır** ile kopyaladığınız hücreleri ekleyebilirsiniz. Bir metin alanının dışındayken **Ctrl+V** ya da **⌘V** ile de yapıştırabilirsiniz. **Tabloyu aç** düğmesine bastığınızda yeni veri önceki tablonun yerini alır.
-2. Tabloda her değerin doğru sütunda olduğunu kontrol edin. Ayırıcı yanlış algılandıysa **Veri yapıştır** penceresindeki kaynak ayırıcıyı elle seçin. Dışa aktarma ayarlarındaki ayırıcı yalnızca çıktıyı değiştirir.
+1. **Dosya yükle** ile herhangi bir dosya seçin. Uzantısız dosyaları da açabilirsiniz. Dosyayı sayfaya bırakabilir veya **Veri yapıştır** ile kopyaladığınız hücreleri ekleyebilirsiniz. Bir metin alanının dışındayken **Ctrl+V** ya da **⌘V** ile de yapıştırabilirsiniz. **Tabloyu aç** düğmesine bastığınızda yeni veri önceki tablonun yerini alır.
+2. Tabloda her değerin doğru sütunda olduğunu kontrol edin. Ayrım yanlışsa dosya adının yanındaki **Kaynak dosyayı incele** simgesine dokunun. **Ayrılmış değerler** seçeneğinde kaynak ayırıcıyı ve kodlamayı değiştirebilirsiniz. Yapıştırırken ayırıcıyı onay penceresinden seçin. Dışa aktarma ayarlarındaki ayırıcı yalnızca çıktıyı değiştirir.
 3. **Tablo** görünümünde düzenlenecek hücreye dokunun. Geri al okunu ya da bir metin alanının dışındayken **Ctrl+Z** veya **⌘Z** kısayolunu kullanabilirsiniz. Son 30 hücre veya kural değişikliği geri alınabilir. Yeni bir tablo açıldığında geçmiş sıfırlanır.
 4. **Sütunlar** bölümünden başlık seçimini kontrol edin. Başlıksız dosyalarda ilk satırı başlık olarak gösterme seçeneğini kapatın. Paylaşmak istemediğiniz sütunları çıkarın veya maskeleyin. Sütun maskesi dolu veri hücrelerini `[GİZLİ]` ile değiştirir. **Başlıklar maskelenmez.** Tek tek eşleşmeleri görmek ve temizleme kurallarını seçmek için **Veri kontrolü** bölümünü açın.
 5. **Formül koruması** bölümünden etkilenen hücreleri inceleyin. Masaüstündeki turuncu işaretler, çıktının hangi bölümlerinde korunan hücre bulunduğunu gösterir. Rapordaki kalem simgesi hücreyi düzenlemenizi sağlar. Çıktıda korunan metinlerin başına kesme işareti eklenir. **Korunan satırları göster** seçeneği tabloyu filtreler.
@@ -29,9 +31,29 @@ npm run offline
 3. Üç temizleme seçeneğini de açıp **Uygula** düğmesine basın. Bir boş satır çıkar. İletişim alanları maskelenince ve şehir adının iki ucundaki boşluklar silinince iki A03 kaydı aynı hale gelir. Yalnızca ilki kalır. Sonuçta 8 veri satırı görürsünüz.
 4. **Veri kontrolü → Raporu indir** ile uygulanan kuralları ve sonuç sayılarını ayrı bir CSV’ye kaydedin. Ardından büyüteçle `izmir` arayın. Arama ayarlarında **Şehir** sütununu ve **Yalnızca tam hücre eşleşmeleri** seçeneğini işaretleyin. **Sonuçları aktar** ile A01, A03 ve B02 kayıtlarını kaydedin.
 
+## Dosya içeriğini seçin
+
+| Dosya | SafeExport’ta nasıl açılır? |
+| --- | --- |
+| CSV, TSV, PSV | Virgül, noktalı virgül, sekme veya dikey çizgiyle ayrılan sütunlar gösterilir. |
+| Metin ve günlük dosyaları | **Metin satırları** her satırı tırnaklarıyla birlikte tek hücreye alır. İlk satır da veriye dahildir. |
+| Excel ve ODS | Birden çok çalışma sayfası varsa açacağınız sayfayı seçin. XLS, XLSX, XLSB, XLSM ve ODS dosyalarındaki hücre değerleri alınır. Makrolar çalıştırılmaz. Formüller yeniden hesaplanmaz. Kayıtlı sonuç yoksa formül metni görünebilir. |
+| JSON ve JSON Lines | Kayıt grubunu seçin. Farklı kayıtlardaki alanlar sütunlara dönüşür. İç içe nesneler ve diziler tek hücrede kalır. JSONL ve NDJSON da desteklenir. |
+| XML | Kök öğenin doğrudan altındaki her öğe bir kayda dönüşür. Öznitelikler @ ile gösterilir. DTD içeren belgeler işlenmez. |
+| PDF, DOCX, PPTX, ODT ve ODP | Sayfa, paragraf veya slayt sırasıyla okunabilen metin alınır. Taranmış sayfalardaki yazılar için ayrıca metin tanıma gerekir. |
+| ZIP ve GZIP | ZIP içinde listeyi veya şifresiz bir metin dosyasını seçin. GZIP için sıkıştırılmış veriyi açmayı onaylayın. Örneğin bir CSV.gz dosyasını doğrudan okuyabilirsiniz. Seçilen içerik geçici olarak açılır. |
+| Görsel, ses ve video | Dosya imzası tanınırsa ve tarayıcınız biçimi destekliyorsa yerel önizleme açılır. |
+| Diğer tüm dosyalar | **Dosya bilgileri** ile ad, uzantı, tür, bayt cinsinden boyut ve UTC olarak değiştirilme zamanı tabloya aktarılır. Boş bir dosya için de bu seçeneği kullanabilirsiniz. |
+
+**Türkçe karakterler bozuksa** kaynak menüsünde **Karakter kodlaması** alanına bakın. UTF-8 ve başında kodlama işareti bulunan UTF-16 dosyaları otomatik algılanır. Eski Türkçe dosyalarda **Türkçe · Windows-1254** seçeneğini deneyin. Batı Avrupa, UTF-16 LE ve UTF-16 BE seçenekleri de vardır.
+
+**Baytlar · HEX** ile boş olmayan bir dosyanın tüm baytlarını inceleyebilirsiniz. İlk sütunda başlangıç konumu, ikinci sütunda onaltılık biçimde en fazla 128 bayt bulunur. Tablodaki baytlar ve özgün dosya, maskelenmiş verilerinizi açığa çıkarabilir. Kaynak kartındaki indirme simgesi dosyanın ilk hâlini kaydeder. **Değişiklikleri ve maskeleri içeren çıktı için CSV indir’i kullanın.**
+
 ## Kendi dosyalarınızı birleştirin
 
-**Dosya yükle** ile birden fazla dosya seçin veya dosyaları sayfaya sürükleyin. **Dosyaları birleştir** penceresi açıkken de listeye dosya bırakabilirsiniz. Tek tek ayırıcı seçebilir, sıralamayı oklarla değiştirebilir ve dosyaları listeden çıkarabilirsiniz. Yeni tablo yalnızca listedeki dosyalardan oluşturulur.
+**Dosya yükle** ile birden fazla dosya seçin veya dosyaları sayfaya sürükleyin. **Dosyaları birleştir** penceresi açıkken de listeye dosya bırakabilirsiniz. Her dosyanın ayırıcısını, sayfasını veya kayıt grubunu seçebilir, sıralamayı oklarla değiştirebilir ve dosyaları listeden çıkarabilirsiniz. Yeni tablo yalnızca listedeki dosyalardan oluşturulur.
+
+**Dosya listesi** sekmesinde her dosya bir satır olur. Örneğin bir görseli, bir Excel dosyasını ve bir videoyu birlikte seçtiğinizde bu görünüm otomatik açılır. Dosyaların adları da kişisel bilgi içerebilir. Paylaşmadan önce tabloyu inceleyin.
 
 Başlıklı tek bir dosyayı açtıysanız **Açık dosyayı ekle** ile onu yeniden seçmeden listeye alabilirsiniz. Bu seçenek tablo düzenlendiğinde veya maskelendiğinde gizlenir. Değişikliklerinizi birleştirmeye dahil etmek istiyorsanız önce düzenlenmiş CSV’yi kaydedin ve listeye bu yeni dosyayı ekleyin.
 
@@ -64,12 +86,13 @@ Dosya adının altında **Tablo** ve **CSV** arasında geçiş yapabilirsiniz. A
 
 ## Büyük dosyalar
 
-SafeExport dosya boyutuna, satır, sütun veya hücre sayısına sabit bir üst sınır koymaz. Büyük tabloları **Dosya yükle** ile açın. Tarayıcı dosyayı parçalar halinde okur. Dosyayı çalışırken taşımayın veya değiştirmeyin. İşlemi **İptal** ile durdurursanız ya da dosyada hata olursa önceki tablo korunur.
+SafeExport dosya boyutuna, satır, sütun veya hücre sayısına sabit bir üst sınır koymaz. Büyük tabloları **Dosya yükle** ile açın. Tarayıcı ayrılmış metinleri parçalar halinde okur. Büyük dosyalarda ilk parça hazır olduğunda en fazla dört satır ve üç sütun gösterilir. Algılanan hassas değerler ve uzun hücreler bu örnekte gizlenir. Tam tabloya geçmeden önce okuma ve doğrulama tamamlanır. Dosyayı çalışırken taşımayın veya değiştirmeyin. İşlemi **İptal** ile durdurursanız ya da dosyada hata olursa önceki tablo korunur.
 
 - Geniş tablolarda sütun aralığına dokunarak istediğiniz sütuna gidin. **CSV** görünümünde bölüm numarasına dokunarak bölümler arasında geçiş yapın.
 - **Bölümü seç** yalnızca ekrandaki bölümü seçer. **CSV indir** ve kopyala düğmeleri tüm çıktıyı kapsar.
 - Tarayıcınız destekliyorsa **Diske kaydet…** ile büyük çıktıyı doğrudan dosyaya yazabilirsiniz. Telefonda bu seçenek **Ayarlar** panelindedir. Kaynağı korumak için yeni bir dosya adı seçin.
 - Yazma izni veya depolama kotası nedeniyle kayıt başarısız olursa hata penceresinden **CSV indir** seçeneğini kullanabilirsiniz. Açık tablo ve yaptığınız düzenlemeler korunur.
+- Excel, PDF ve tek parça JSON için dosyanın tamamına yetecek bellek gerekebilir. Arşivleri açarken ve kodlama dönüştürürken ek boş alan gerekir. Çok büyük veri kümelerinde CSV, TSV veya JSONL kullanabilirsiniz.
 - En uzun kayıt, dosya dizini ve düzenlemeler için yeterli bellek gerekir. Tekrarları ayıklamak ek tarama gerektirebilir. Pano ve normal indirme işlemlerinin kapasitesi tarayıcıya, belleğe ve boş alana bağlıdır.
 
 ## Dikkat edilecekler

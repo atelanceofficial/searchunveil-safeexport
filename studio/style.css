@@ -1,46 +1,46 @@
-/* space-grotesk-latin-ext-wght-normal */
+/* space-grotesk-latin-ext-ui */
 @font-face {
   font-family: 'Space Grotesk Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
-  src: url(./assets/space-grotesk-latin-ext-wght-normal.woff2) format('woff2-variations');
+  font-weight: 580 700;
+  src: url(./assets/space-grotesk-latin-ext-ui.woff2) format('woff2-variations');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* space-grotesk-latin-wght-normal */
+/* space-grotesk-latin-ui */
 @font-face {
   font-family: 'Space Grotesk Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
-  src: url(./assets/space-grotesk-latin-wght-normal.woff2) format('woff2-variations');
+  font-weight: 580 700;
+  src: url(./assets/space-grotesk-latin-ui.woff2) format('woff2-variations');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* inter-latin-ext-wght-normal */
+/* inter-latin-ext-ui */
 @font-face {
   font-family: 'Inter Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url(./assets/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  font-weight: 400 700;
+  src: url(./assets/inter-latin-ext-ui.woff2) format('woff2-variations');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* inter-latin-wght-normal */
+/* inter-latin-ui */
 @font-face {
   font-family: 'Inter Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url(./assets/inter-latin-wght-normal.woff2) format('woff2-variations');
+  font-weight: 400 700;
+  src: url(./assets/inter-latin-ui.woff2) format('woff2-variations');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
@@ -1975,15 +1975,7 @@ input[type='checkbox']:not(#bom) {
     animation: tick 0.4s var(--ease);
     stroke-width: 2.5;
   }
-  .workspace {
-    animation: arrive 0.66s 0.08s var(--ease) backwards;
-  }
-  .intro {
-    animation: arrive 0.52s var(--ease) backwards;
-  }
-  .actions {
-    animation: arrive 0.54s 0.03s var(--ease) backwards;
-  }
+  /* First paint is usable. Reserve movement for the mark and interactions. */
   dialog[open] {
     animation: unfold 0.3s var(--ease);
   }
@@ -2529,6 +2521,41 @@ input[type='checkbox']:not(#bom) {
 #work progress::-moz-progress-bar {
   background: var(--accent);
 }
+.opening-preview {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--text);
+}
+.opening-preview > div {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  margin-top: 9px;
+  overflow: hidden;
+}
+.opening-preview > div > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.opening-preview > div > div:first-child {
+  background: var(--control);
+  font-weight: 600;
+}
+.opening-preview > div > div + div {
+  border-top: 1px solid var(--line);
+}
+.opening-preview span {
+  padding: 8px;
+  min-height: 30px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.opening-preview small {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+}
 @media (prefers-reduced-motion: no-preference) {
   #work progress::-webkit-progress-value {
     transition: width 0.12s linear;
@@ -2538,8 +2565,7 @@ input[type='checkbox']:not(#bom) {
   }
   @keyframes work-in {
     from {
-      opacity: 0.1;
-      transform: translateY(8px) scale(0.985);
+      transform: translateY(3px) scale(0.995);
     }
   }
 }
@@ -3071,5 +3097,231 @@ input[type='checkbox']:not(#bom) {
   .dock #download {
     font-size: 13px;
     gap: 5px;
+  }
+}
+
+/* Source details and a shared list for table imports and file inventories. */
+#source-format.long-ext,
+.source-card .file-icon text.long-ext {
+  font-size: 10.5px;
+}
+#source-format.longer-ext,
+.source-card .file-icon text.longer-ext {
+  font-size: 8px;
+}
+#source-details {
+  width: 28px;
+  height: 26px;
+  margin-block: -3px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+#source-details svg {
+  width: 16px;
+}
+#source-details:hover {
+  color: var(--mark);
+  background: var(--tint);
+}
+.source-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  background: var(--ash);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px;
+}
+.source-card .file-icon {
+  width: 33px;
+  height: 39px;
+  margin: 0;
+  display: block;
+  flex-shrink: 0;
+}
+.source-card .file-icon text {
+  font:
+    690 12px 'Space Grotesk Variable',
+    sans-serif;
+  letter-spacing: -0.025em;
+}
+.source-card > div {
+  min-width: 0;
+}
+.source-card :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.source-card strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.32;
+}
+.source-card small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#original-file {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  box-shadow: var(--lift);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  color: var(--ink);
+}
+#original-file:hover {
+  color: var(--mark);
+}
+#original-file svg {
+  width: 17px;
+  height: 17px;
+}
+.source-preview {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ash);
+  padding: 12px;
+  overflow: hidden;
+}
+.source-preview :is(img, video, audio) {
+  min-width: 0;
+  width: 100%;
+  max-height: min(32dvh, 250px);
+  object-fit: contain;
+  border-radius: 7px;
+}
+.source-preview pre {
+  margin: 2px 0;
+  font:
+    13px/1.75 ui-monospace,
+    'SFMono-Regular',
+    Consolas,
+    monospace;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.source-preview small {
+  margin-right: 22px;
+  font-size: inherit;
+  color: var(--mark);
+}
+#content:has(.source-card) select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  height: 42px;
+}
+#content:has(.source-card) label {
+  font-weight: 550;
+  margin: 6px 0 -4px;
+}
+#content:has(.source-card) p {
+  font-size: 13px;
+}
+.file-switch {
+  background: var(--control);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 11px;
+  margin-bottom: 4px;
+}
+#content .file-switch button {
+  text-decoration: none;
+  width: 100%;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  gap: 6px;
+}
+#content .file-switch button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--ink);
+  box-shadow: var(--elevation), var(--lift);
+}
+.file-switch svg {
+  width: 16px;
+}
+.merge-list.inventory > div {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+}
+.merge-list.inventory > div > div:first-of-type {
+  grid-column: auto;
+}
+.merge-list.inventory select {
+  display: none;
+}
+.merge-list.inventory small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#content #offline {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--mark);
+  text-underline-offset: 4px;
+  font-size: 14px;
+  font-weight: 550;
+  align-self: start;
+}
+#offline svg {
+  width: 16px;
+}
+@media (max-width: 430px) {
+  .file-switch svg {
+    display: none;
+  }
+  #content .file-switch button {
+    font-size: 12px;
+  }
+  .merge-list.inventory > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .merge-list.inventory b {
+    display: none;
+  }
+  .source-preview pre {
+    font-size: 11px;
+  }
+  .source-preview small {
+    margin-right: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .source-card {
+    gap: 7px;
+    padding: 9px;
+  }
+  #content .file-switch button {
+    font-size: 11px;
+  }
+  .source-preview {
+    padding: 8px;
+  }
+  .merge-list > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .merge-list b {
+    display: none;
+  }
+  .merge-list > div > div:first-of-type {
+    grid-column: 1/-1;
+  }
+  .merge-list select {
+    grid-column: 1;
   }
 }

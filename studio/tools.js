@@ -5,6 +5,8 @@ import { compute } from './compute.js';
 import { fileSize, task } from './tasks.js';
 import { READ_SIZE } from './import.js';
 import { mergeExamples } from './sample.js';
+import { delimiters, fileFormat, inspectFile, inventory } from './intake.js';
+import { prepareSource } from './readers.js';
 
 function heading(text, trailing) {
   const row = element('div');
@@ -184,20 +186,29 @@ export function searchOptions(table, scope, modal, apply) {
   );
 }
 
-const delimiters = [
-  ['Otomatik', 'auto'],
-  ['Virgül', ','],
-  ['Noktalı virgül', ';'],
-  ['Sekme', '\t'],
-];
-const supported = (file) => /\.(csv|tsv|txt)$/i.test(file.name);
-
 export function openMerge(files, modal, load, replacing, current) {
   const picker = element('input');
   picker.type = 'file';
   picker.id = 'merge-files';
-  picker.accept = $('#file').accept;
   picker.multiple = picker.hidden = true;
+  const switcher = element('div');
+  switcher.className = 'file-switch';
+  const join = button('table-2', 'Tabloları birleştir', 'Tabloları birleştir');
+  const catalog = button('files', 'Dosya listesi', 'Dosya listesi');
+  join.id = 'join-tables';
+  catalog.id = 'list-files';
+  switcher.append(join, catalog);
+  let listing = false,
+    explicit = false,
+    ongoing;
+  function changeMode(list, manual = true) {
+    listing = list;
+    explicit ||= manual;
+    if (listing) ongoing?.abort();
+    render();
+  }
+  join.onclick = () => changeMode(false);
+  catalog.onclick = () => changeMode(true);
   const add = button('plus', 'Dosya ekle', 'Dosya ekle');
   add.id = 'add-files';
   const demo = button('file-stack', 'İki örnek dosyayla dene', 'İki örnek dosyayla dene');
@@ -231,6 +242,38 @@ export function openMerge(files, modal, load, replacing, current) {
 
   function status() {
     if (signal.aborted || !list.isConnected) return;
+    list.classList.toggle('inventory', listing);
+    join.setAttribute('aria-pressed', String(!listing));
+    catalog.setAttribute('aria-pressed', String(listing));
+    trace.wrapper.hidden = listing;
+    $('#dialog-title').textContent = listing ? 'Dosya listesi' : 'Dosyaları birleştir';
+    warning.textContent = listing
+      ? 'Liste açık tablonun yerini alacak.'
+      : 'Yeni tablo açık tablonun yerini alacak. Sadece aşağıdaki dosyalar birleştirilecek.';
+    submit.textContent = listing ? 'Listeyi aç' : 'Birleştir';
+    info.textContent = listing
+      ? 'Her dosyanın adı, uzantısı, türü, boyutu ve tarihi ayrı sütunlarda gösterilir.'
+      : 'Başlıklar aynı olmalı. Farklı sıradaki sütunlar ilk dosyaya göre hizalanır.';
+    if (listing) {
+      let bytes = 0;
+      for (const { original: file, preview, info } of entries) {
+        bytes += file.size;
+        preview.classList.remove('invalid');
+        preview.textContent = fileSize(file.size) + ' · ' + fileFormat(file, info);
+      }
+      submit.disabled = !entries.length;
+      state.classList.remove('issue');
+      state.replaceChildren(
+        icon('files'),
+        element(
+          'span',
+          entries.length
+            ? number(entries.length) + ' dosya · ' + fileSize(bytes)
+            : 'Dosyaları ekleyin veya buraya bırakın.',
+        ),
+      );
+      return;
+    }
     let errors = 0,
       busy = false,
       reordered = 0;
@@ -274,7 +317,7 @@ export function openMerge(files, modal, load, replacing, current) {
           : errors
             ? number(errors) + ' dosyayı kontrol edin.'
             : n < 2
-              ? 'En az iki CSV, TSV veya TXT dosyası seçin.'
+              ? 'Başlıkları eşleşen en az iki tablo seçin.'
               : number(n) +
                 ' dosya · ' +
                 fileSize(size) +
@@ -287,21 +330,54 @@ export function openMerge(files, modal, load, replacing, current) {
   // A source removed or reconfigured during a read cannot overwrite its replacement.
   let probing = false;
   async function probePending() {
-    if (probing) return;
+    if (probing || listing) return;
     probing = true;
     try {
       let count = 0;
-      while (!signal.aborted && queue.size) {
+      while (!signal.aborted && queue.size && !listing) {
         const entry = queue.values().next().value;
         queue.delete(entry);
-        const { file, delimiter } = entry;
+        const { file } = entry;
+        ongoing = new AbortController();
+        const reading = ongoing.signal;
+        entry.cancel = () => ongoing?.abort();
         try {
-          if (!supported(file)) throw new Error('CSV, TSV veya TXT dosyası seçin.');
-          const probe = await probeSource(file, delimiter, signal);
+          if (!entry.prepared) entry.info ??= await inspectFile(file, reading);
+          const prepared =
+            entry.prepared ?? (await prepareSource(file, { signal: reading }, entry.info, entry.choice));
+          reading.throwIfAborted();
+          entry.prepared = prepared;
+          entry.info = prepared.info;
+          if (prepared.converted && prepared.file) entry.delimiter = prepared.delimiter;
+          entry.delimiter ??= prepared.delimiter ?? 'auto';
+          controls(entry);
+          if (!prepared.file) {
+            if (prepared.choices?.length) throw new Error('Bölüm seçin.');
+            entry.error = prepared.issue || 'Dosya listesi görünümünde açabilirsiniz.';
+            if (!explicit) changeMode(true, false);
+            continue;
+          }
+          // Give plain text a real header so line one stays a data record.
+          const strip = prepared.bom || (entry.info?.bom && prepared.file === file);
+          entry.input =
+            entry.delimiter === 'lines'
+              ? new File(['Metin\r\n', strip ? prepared.file.slice(3) : prepared.file], file.name)
+              : prepared.file;
+          const probe = await probeSource(entry.input, entry.delimiter, reading);
           if (!queue.has(entry)) entry.probe = probe;
         } catch (error) {
           if (signal.aborted) return;
-          if (!queue.has(entry)) entry.error = error.message || 'Dosya okunamadı.';
+          if (reading.aborted) {
+            if (entries.includes(entry)) queue.add(entry);
+            continue;
+          }
+          if (!queue.has(entry)) {
+            entry.error = error.message || 'Dosya okunamadı.';
+            if (!explicit && !entry.prepared) changeMode(true, false);
+          }
+        } finally {
+          entry.cancel = null;
+          ongoing = null;
         }
         // Bound the number of complete list layouts for batches of many files.
         if (++count % Math.max(1, Math.ceil(entries.length / 12)) === 0 && queue.size) status();
@@ -312,6 +388,39 @@ export function openMerge(files, modal, load, replacing, current) {
     }
   }
 
+  function controls(item) {
+    const { select, prepared } = item;
+    const choose = prepared?.choices?.length > (prepared?.archive ? 0 : 1);
+    select.replaceChildren();
+    select.disabled = false;
+    if (choose) {
+      select.setAttribute('aria-label', item.file.name + ' bölüm');
+      select.append(new Option('Bölüm seçin', ''));
+      prepared.choices.forEach((name, index) => select.append(new Option(name, String(index))));
+      select.value = item.choice == null ? '' : String(item.choice);
+    } else if (prepared?.converted) {
+      select.setAttribute('aria-label', item.file.name + ' içerik');
+      select.append(new Option(prepared.archive ? 'Arşiv listesi' : 'Tablo'));
+      select.disabled = true;
+    } else {
+      select.setAttribute('aria-label', item.file.name + ' ayırıcı');
+      for (const [title, value] of delimiters) select.append(new Option(title, value));
+      select.value = item.delimiter ?? 'auto';
+    }
+    select.onchange = () => {
+      item.cancel?.();
+      if (choose) {
+        item.choice = select.value === '' ? undefined : Number(select.value);
+        item.prepared = null;
+      } else item.delimiter = select.value;
+      item.error = item.probe = null;
+      queue.add(item);
+      $('#error').hidden = true;
+      status();
+      probePending();
+    };
+  }
+
   function render() {
     const rows = entries.map((item, i) => {
       const row = element('div');
@@ -319,18 +428,8 @@ export function openMerge(files, modal, load, replacing, current) {
       const name = element('strong', item.file.name);
       name.title = item.file.name;
       label.append(name, item.preview);
-      const select = element('select');
-      select.setAttribute('aria-label', item.file.name + ' ayırıcı');
-      for (const [title, value] of delimiters) select.append(new Option(title, value));
-      select.value = item.delimiter;
-      select.onchange = () => {
-        item.delimiter = select.value;
-        item.error = item.probe = null;
-        queue.add(item);
-        $('#error').hidden = true;
-        status();
-        probePending();
-      };
+      const select = (item.select = element('select'));
+      controls(item);
       const moves = element('div');
       function shift(glyph, title, delta) {
         const move = button(glyph, item.file.name + ' ' + title);
@@ -339,7 +438,10 @@ export function openMerge(files, modal, load, replacing, current) {
         move.onclick = () => {
           entries.splice(i, 1);
           if (delta) entries.splice(to, 0, item);
-          else queue.delete(item);
+          else {
+            item.cancel?.();
+            queue.delete(item);
+          }
           render();
           const focus = list.children[Math.min(to, entries.length - 1)];
           (focus?.querySelector('button:enabled') || add).focus();
@@ -365,8 +467,10 @@ export function openMerge(files, modal, load, replacing, current) {
     for (const file of more) {
       const item = {
         file,
+        original: file === current?.file && current.original ? current.original : file,
         example,
-        delimiter: separator ?? (/\.tsv$/i.test(file.name) ? '\t' : 'auto'),
+        prepared: separator ? { file, delimiter: separator } : null,
+        delimiter: separator,
         preview: element('small'),
       };
       queue.add(item);
@@ -382,12 +486,18 @@ export function openMerge(files, modal, load, replacing, current) {
 
   modal(
     'Dosyaları birleştir',
-    [info, warning, heading('Dosya sırası', add), picker, list, state, demo, reuse, trace.wrapper],
+    [switcher, info, warning, heading('Dosya sırası', add), picker, list, state, demo, reuse, trace.wrapper],
     'Birleştir',
     async () => {
+      if (listing) {
+        const files = entries.map((entry) => entry.original);
+        if (!files.length) throw new Error('Bir dosya ekleyin.');
+        const data = inventory(files);
+        return load(await compute('open', { data }), 'dosya-listesi.csv');
+      }
       // Keep the separators shown during review, even when the full read
       // window contains more rows than the initial probe.
-      const chosen = entries.map(({ file, probe }) => ({ file, delimiter: probe.delimiter }));
+      const chosen = entries.map(({ input, probe }) => ({ file: input, delimiter: probe.delimiter }));
       const input = mergeInput(chosen, trace.box.checked);
       const table = await task('Dosyalar birleştiriliyor', input.file.size > READ_SIZE, (context) =>
         compute('open', input, context),
@@ -404,6 +514,7 @@ export function openMerge(files, modal, load, replacing, current) {
     if (panel.open && list.isConnected) return;
     panel.classList.remove('merge-hover');
     controller.abort();
+    ongoing?.abort();
   };
   panel.addEventListener('close', finish, { signal });
   panel.addEventListener(

@@ -29,7 +29,8 @@ self.onmessage = async ({ data: { action, args, size } }) => {
     self.postMessage({ progress: [done, total, label] });
   }
   try {
-    const result = await run(action, args, { progress, consume });
+    const preview = (preview) => self.postMessage({ preview });
+    const result = await run(action, args, { progress, consume, preview });
     if (result?.blocks) result.file = null;
     self.postMessage({ result });
   } catch (error) {

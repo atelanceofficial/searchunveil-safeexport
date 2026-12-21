@@ -58,6 +58,8 @@ export async function compute(action, args, context = {}) {
             worker.postMessage(null);
           } else if (data.progress) {
             progress?.(...data.progress);
+          } else if (data.preview) {
+            context.preview?.(data.preview);
           } else if (data.error) {
             reject(Object.assign(new Error(data.error), { name: data.name || 'Error' }));
           } else {

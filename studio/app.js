@@ -15,6 +15,8 @@ import {
 } from './table.js';
 import { fileSize, task, working } from './tasks.js';
 import { sample } from './sample.js';
+import { delimiters } from './intake.js';
+import { fileActions, setFileLabel } from './files.js';
 
 import { $, check, element, icon, number, fieldName } from './ui.js';
 import { matchingCells, sensitiveKinds, inspectionRows } from './inspection.js';
@@ -73,7 +75,7 @@ function layout() {
     sheet.append(settings);
     review.append(modes, $('#report'));
     if (!sheet.open) $('.dock').append(actions);
-  } else {
+  } else if (sheet.contains(settings)) {
     if (sheet.open) sheet.close();
     $('.workspace').append(settings);
     $('#undo').before(modes);
@@ -107,10 +109,11 @@ for (const panel of [sheet, dialog]) {
 }
 
 function updateEdges() {
-  const more = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1;
-  frame.classList.toggle('more-left', scroller.scrollLeft > 1);
+  const { scrollLeft, clientWidth, scrollWidth } = scroller;
+  const more = scrollLeft + clientWidth < scrollWidth - 1;
+  frame.classList.toggle('more-left', scrollLeft > 1);
   frame.classList.toggle('more-right', more);
-  step.hidden = scroller.scrollWidth <= scroller.clientWidth + 1;
+  step.hidden = scrollWidth <= clientWidth + 1;
   if (!step.hidden) {
     const label = more ? 'Sağdaki sütunları göster' : 'İlk sütuna dön';
     if (step.title !== label) setIcon(step, more ? 'arrow-right' : 'arrow-left', label);
@@ -130,7 +133,6 @@ scroller.addEventListener('scroll', updateEdges, { passive: true });
 // Row rendering already updates the scroll controls. Observing both the
 // table and its parent during an asynchronous repaint can re-enter layout.
 window.addEventListener('resize', updateEdges);
-document.fonts.ready.then(updateEdges);
 function modal(title, children, action = 'Tamam', submit) {
   $('#dialog-title').textContent = title;
   content.replaceChildren(...children);
@@ -165,16 +167,17 @@ dialog.addEventListener('close', () => {
 });
 
 function sizePreview() {
-  scroller.style.removeProperty('--row');
   const style = getComputedStyle(document.documentElement);
-  if (!compact.matches) return Number(style.getPropertyValue('--page-size'));
+  if (!compact.matches) {
+    scroller.style.removeProperty('--row');
+    return Number(style.getPropertyValue('--page-size'));
+  }
   // Account for wrapped copy, the fixed dock and the phone's safe areas.
   // Scroll short screens instead of shrinking touch targets below three rows.
   const row = parseFloat(style.getPropertyValue('--row'));
   const head = parseFloat(style.getPropertyValue('--head'));
   const foot = parseFloat(style.getPropertyValue('--foot'));
   const height = innerHeight - $('.workspace').offsetTop - $('.dock').offsetHeight - 16;
-  preview.style.setProperty('--preview-height', Math.max(300, height) + 'px');
   const controls = [
     $('.toolbar'),
     review,
@@ -186,13 +189,16 @@ function sizePreview() {
   ];
   const room = height - controls.reduce((sum, el) => sum + el.offsetHeight, 0) - head - foot;
   const count = Math.max(3, Math.min(7, Math.floor(room / row)));
+  // Read all geometry before changing any sizes, especially on first paint.
+  preview.style.setProperty('--preview-height', Math.max(300, height) + 'px');
   // Use a partial row's worth of spare space for more generous touch targets.
   if (room > count * row && room < (count + 1) * row)
     scroller.style.setProperty('--row', Math.floor(room / count) + 'px');
+  else scroller.style.removeProperty('--row');
   return count;
 }
 
-let pageSize = sizePreview();
+let pageSize;
 function fitPreview() {
   if (!table || document.body.classList.contains('expanded')) return;
   const size = sizePreview();
@@ -203,7 +209,10 @@ function fitPreview() {
 }
 compact.addEventListener('change', fitPreview);
 window.addEventListener('resize', fitPreview);
-document.fonts.ready.then(fitPreview);
+document.fonts.ready.then(() => {
+  fitPreview();
+  updateEdges();
+});
 // Changing the visible row count can also resize the table. Apply layout
 // changes in the next frame, outside the current ResizeObserver delivery.
 const controlSizes = new ResizeObserver(() => requestAnimationFrame(fitPreview));
@@ -211,6 +220,7 @@ for (const el of [$('#column-nav'), $('#filters'), $('#scope'), $('#changes')]) 
 const brands = new Set(sample.slice(1).map((row) => row[0]));
 const query = $('#query');
 let table, columns, masked, unique, hasHeaders, isExample, baseName, history;
+let originalFile;
 let results, page, rowFilter, searchTimer, searchTask, searchScope;
 let options,
   smallOutput,
@@ -235,7 +245,7 @@ function presentError(error) {
   } else modal('İşlem tamamlanamadı', [element('p', message)]);
 }
 
-function load(model, name, example = false) {
+function load(model, name, example = false, details, original) {
   if (document.body.classList.contains('expanded')) $('#expand').click();
   if (!csvView.hidden) switchView(false);
   const digits = String(model.length).length;
@@ -244,17 +254,20 @@ function load(model, name, example = false) {
   if (digits > 5) frame.style.setProperty('--index', digits * 8 + 16 + 'px');
   else frame.style.removeProperty('--index');
   isExample = example;
+  originalFile = original;
   history = [];
-  baseName = name.replace(/\.(csv|tsv|txt)$/i, '').slice(0, 110) || 'veri';
+  baseName = name.replace(/\.[^./\\]+$/u, '').slice(0, 110) || 'veri';
   $('#sample').hidden = !example;
   $('#source').textContent = name;
   $('#source').title = name;
-  $('#source-format').textContent = name.split('.').pop().toUpperCase();
+  setFileLabel($('#source-format'), name);
+  $('#source-details').hidden = !details;
+  $('#source-details').onclick = details ?? null;
   resetOptions();
   clearFilters();
   columnStart = 0;
+  if (table) scroller.scrollLeft = 0;
   updateOutput(model);
-  scroller.scrollLeft = 0;
   if (!example) signalImport();
 }
 
@@ -313,6 +326,7 @@ function updateOutput(model) {
     : 'Formül koruması hakkında bilgi al';
   $('#undo').hidden = !history.length;
   $('#saveDisk').hidden = !!table.memory || typeof window.showSaveFilePicker !== 'function';
+  pageSize ??= sizePreview();
   // Editing the last match should leave an empty scope. Automatically
   // clearing the filter could add unrelated rows to a filtered export.
   filterRows();
@@ -324,12 +338,12 @@ function serialize() {
   smallOutput = table.memory ? memorySection(table, options) : null;
   ranges = sections(table);
   if (!csvView.hidden) showSection(section);
-  const bytes = table.file?.size ?? new Blob([smallOutput.csv]).size;
+  const bytes = originalFile?.size ?? table.file?.size ?? new Blob([smallOutput.csv]).size;
   const count = table.count - Number(hasHeaders);
   const details = [number(count) + ' satır', number(columns.length) + ' sütun', fileSize(bytes)];
   $('#stats').replaceChildren(...details.map((value) => element('span', value)));
   $('#stats').title =
-    details.slice(0, 2).join(' • ') + ' • ' + (table.file ? 'Kaynak ' : 'CSV ') + details[2];
+    details.slice(0, 2).join(' • ') + ' • ' + (originalFile || table.file ? 'Kaynak ' : 'CSV ') + details[2];
 }
 
 function stopReading() {
@@ -600,8 +614,14 @@ async function renderPage(index, keepColumns = false) {
     button.onclick = () => turnPage(p);
     pages.append(button);
   }
-  scroller.scrollTop = 0;
-  updateEdges();
+  // The first page starts at the origin. Avoid a forced second layout while
+  // the HTML parser is still running. Later navigation should reset scroll.
+  if (request === 1) {
+    requestAnimationFrame(updateEdges);
+  } else {
+    scroller.scrollTop = 0;
+    updateEdges();
+  }
   if (rowFilter) {
     const guarded = $('tbody .' + rowFilter);
     if (guarded) {
@@ -1211,19 +1231,13 @@ function readSource(file, delimiter) {
   );
 }
 
-function importDialog(text = '', name = 'veri.csv', issue = '', file) {
+function importDialog(text = '', name = 'veri.csv', issue = '', file, recovery) {
   const input = element('textarea');
   input.placeholder = 'Excel, Sheets veya CSV verilerinizi buraya yapıştırın…';
   input.setAttribute('aria-label', 'Kaynak veri');
   const select = element('select');
   select.setAttribute('aria-label', 'Kaynak ayırıcı');
-  for (const [label, value] of [
-    ['Otomatik algıla', 'auto'],
-    ['Virgül', ','],
-    ['Noktalı virgül', ';'],
-    ['Sekme', '\t'],
-  ])
-    select.append(new Option(label, value));
+  for (const [label, value] of delimiters) select.append(new Option(label, value));
   if (!file && text.length > READ_SIZE) file = new Blob([text]);
   if (!file) input.value = text;
   // Large, user-initiated pastes bypass the browser's rich text layout.
@@ -1246,11 +1260,22 @@ function importDialog(text = '', name = 'veri.csv', issue = '', file) {
     file || text ? 'Kaynak veriyi kontrol edin' : 'Veri yapıştır',
     [element('p', 'Yeni veri, açık tablonun yerini alır.'), attached, element('p', 'Kaynak ayırıcı'), select],
     'Tabloyu aç',
-    async () => load(await readSource(file ?? new Blob([input.value]), select.value), name),
+    async () => {
+      const separator = select.value;
+      const model = await readSource(file ?? new Blob([input.value]), separator);
+      if (recovery) recovery.install(model, separator);
+      else load(model, name);
+    },
   );
   if (issue) {
     $('#error').hidden = false;
     $('#error').textContent = issue;
+    if (recovery) {
+      const more = element('button', 'Diğer açma seçenekleri');
+      more.type = 'button';
+      more.onclick = recovery.more;
+      content.append(more);
+    }
   }
 }
 
@@ -1260,6 +1285,11 @@ function isEditing(event) {
 document.addEventListener('paste', (event) => {
   if (working() || dialog.open || sheet.open || event.defaultPrevented || isEditing(event)) return;
   const value = event.clipboardData?.getData('text/plain');
+  // Excel may also put an image of the copied cells on the clipboard.
+  if (event.clipboardData?.files?.length && !value?.includes('\t')) {
+    event.preventDefault();
+    return selectFiles(Array.from(event.clipboardData.files));
+  }
   if (!value) return;
   event.preventDefault();
   importDialog(value);
@@ -1268,35 +1298,25 @@ if (/Mac|iPhone|iPad/.test(navigator.platform)) $('#paste kbd').textContent = '�
 $('#paste').onclick = () => importDialog();
 $('#open').onclick = () => $('#file').click();
 
-async function openFile(file) {
-  if (!file || working()) return;
-  if (!/\.(csv|txt|tsv)$/i.test(file.name))
-    return modal('Dosya açılamadı', [element('p', 'CSV, TSV veya TXT dosyası seçin.')]);
-  try {
-    const data = await readSource(file, /\.tsv$/i.test(file.name) ? '\t' : 'auto');
-    if (!isExample || history.length) {
-      modal(
-        'Dosyayı aç',
-        [element('p', file.name + ' geçerli tablonun yerini alacak. Kaydedilmemiş düzenlemeler silinecek.')],
-        'Dosyayı aç',
-        () => load(data, file.name),
-      );
-    } else load(data, file.name);
-  } catch (error) {
-    if (error.name === 'AbortError') return;
-    // The original File is reusable when retrying a large import with a
-    // different delimiter. Small files can also be fixed in-place as text.
+const openFile = fileActions({
+  modal,
+  load,
+  replacing: () => !isExample || !!history.length,
+  async retry(file, error, recovery) {
+    // Small files can be corrected in place. A retry of a large file reads
+    // the original byte ranges again, with the newly selected delimiter.
     if (file.size <= READ_SIZE) {
       try {
         const text = decodeFile(await file.arrayBuffer());
-        if (text.trim() && !text.includes('\0')) return importDialog(text, file.name, error.message);
+        if (text.trim() && !text.includes('\0'))
+          return importDialog(text, file.name, error.message, undefined, recovery);
       } catch {
-        /* Preserve the original decoding error. */
+        /* Keep original message and the other ways to open a file. */
       }
     }
-    importDialog('', file.name, error.message, file);
-  }
-}
+    importDialog('', file.name, error.message, file, recovery);
+  },
+});
 function selectFiles(files) {
   if (working() || dialog.open || sheet.open) return;
   if (files.length === 1) return openFile(files[0]);
@@ -1306,6 +1326,7 @@ function selectFiles(files) {
     !files.length &&
     !isExample &&
     table.file?.name &&
+    table.file instanceof Blob &&
     !table.sources &&
     hasHeaders &&
     !table.edits.size &&
@@ -1315,7 +1336,7 @@ function selectFiles(files) {
     !table.options.trim &&
     !table.options.dropEmpty &&
     !table.options.personal;
-  const current = reuse ? { file: table.file, delimiter: table.delimiter } : null;
+  const current = reuse ? { file: table.file, delimiter: table.delimiter, original: originalFile } : null;
   openMerge(files, modal, load, !isExample || !!history.length, current);
 }
 $('#merge').onclick = () => selectFiles([]);
@@ -1345,12 +1366,18 @@ $('#restore').onclick = () =>
     'Yükle',
     loadExample,
   );
-$('#help').onclick = () =>
+$('#help').onclick = () => {
+  const offline = element('a', 'Çevrimdışı sürümü indir');
+  offline.id = 'offline';
+  offline.href = 'SafeExport.html';
+  offline.download = 'SafeExport.html';
+  offline.prepend(icon('download'));
   modal('SafeExport kılavuzu', [
+    ...(location.protocol !== 'file:' && !$('#reader-pdf') ? [offline] : []),
     element('h3', '1. Açın veya birleştirin'),
     element(
       'p',
-      'UTF-8 CSV, TSV veya TXT dosyası seçin ya da tabloyu yapıştırın. Birden fazla dosya seçerseniz aynı başlıkları taşıyan sütunlar ilk dosyaya göre sıralanır. Ayırıcıyı her dosya için değiştirebilirsiniz.',
+      'Her tür dosyayı seçebilir, sürükleyebilir veya yapıştırabilirsiniz. Excel, JSON, XML ve ayrılmış metinler tabloya dönüşür. PDF ve belgelerde okunabilir metin alınır. Diğer dosyalarda bilgileri veya ham baytları açın. Kaynak seçenekleri için dosya adının yanındaki simgeye dokunun.',
     ),
     element('h3', '2. Başlıkları ve hücreleri kontrol edin'),
     element(
@@ -1377,6 +1404,7 @@ $('#help').onclick = () =>
       'Veriler tarayıcınızda işlenir ve sayfayı kapattığınızda kaybolur. Formül koruması riski azaltır, tam güvence sağlamaz.',
     ),
   ]);
+};
 function toggleTheme() {
   const dark = document.documentElement.classList.toggle('dark');
   setIcon($('#theme'), dark ? 'sun' : 'moon', dark ? 'Açık temaya geç' : 'Koyu temaya geç');

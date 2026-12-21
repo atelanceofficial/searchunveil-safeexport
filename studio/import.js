@@ -1,4 +1,4 @@
-const separators = [',', ';', '\t'];
+const separators = [',', ';', '\t', '|'];
 
 // This is an I/O window, never an admission limit. A record can span any
 // number of windows. Only complete records are passed to the CSV parser.
@@ -11,12 +11,33 @@ export function decodeFile(bytes, first = true) {
   } catch (error) {
     if (error instanceof RangeError)
       throw new Error('Tek bir kayıt bu tarayıcıda işlenemeyecek kadar büyük.');
-    throw new Error('Dosya UTF-8 olarak okunamadı. UTF-8 CSV biçiminde tekrar deneyin.');
+    throw new Error('Metin UTF-8 olarak okunamadı. Başka bir karakter kodlaması seçin.');
+  }
+}
+
+function checkWidth(row, width, number) {
+  if (row.length !== width) {
+    throw new Error(
+      number + '. satırda ' + row.length + ' sütun var, ' + width + ' bekleniyor. Ayırıcıyı kontrol edin.',
+    );
   }
 }
 
 function readRows(text, delimiter, { sample = false, first = 0, width } = {}) {
   const rows = [];
+  // Without quotes, native string splitting can skip long fields. Keep the
+  // bounded delimiter probe and all CSV quoting on the stateful path below.
+  if (delimiter === 'lines' || (!sample && !text.includes('"'))) {
+    const lines = text.split(text.includes('\r') ? /\r\n?|\n/ : '\n');
+    if (lines.at(-1) === '') lines.pop();
+    for (const line of lines) {
+      const fields = delimiter === 'lines' ? [line] : line.split(delimiter);
+      width ??= fields.length;
+      checkWidth(fields, width, first + rows.length + 1);
+      rows.push(fields);
+    }
+    return rows;
+  }
   let row = [],
     index = 0;
   while (index < text.length) {
@@ -57,18 +78,7 @@ function readRows(text, delimiter, { sample = false, first = 0, width } = {}) {
       row.push('');
     }
     width ??= row.length;
-    if (row.length !== width) {
-      throw new Error(
-        first +
-          rows.length +
-          1 +
-          '. satırda ' +
-          row.length +
-          ' sütun var, ' +
-          width +
-          ' bekleniyor. Ayırıcıyı kontrol edin.',
-      );
-    }
+    checkWidth(row, width, first + rows.length + 1);
     if (text[index] === '\r' && text[index + 1] === '\n') index++;
     index++;
     rows.push(row);
@@ -88,15 +98,18 @@ function chooseDelimiter(text, delimiter) {
         return false;
       }
     });
+    // A pipe in an otherwise valid CSV cell must not make that CSV ambiguous.
+    if (candidates.length > 1 && candidates.at(-1) === '|') candidates.pop();
     if (candidates.length > 1) throw new Error('Birden fazla ayırıcı algılandı. Kaynak ayırıcıyı seçin.');
     delimiter = candidates[0] ?? separators.find((d) => text.includes(d)) ?? ',';
   }
-  if (!separators.includes(delimiter)) throw new Error('Geçersiz ayırıcı.');
+  if (delimiter !== 'lines' && !separators.includes(delimiter)) throw new Error('Geçersiz ayırıcı.');
   return delimiter;
 }
 
 function checkText(text) {
-  if (text.includes('\0')) throw new Error('İkili dosya okunamıyor. UTF-8 CSV veya TSV seçin.');
+  if (text.includes('\0'))
+    throw new Error('İkili veri algılandı. Başka bir kodlama veya bayt görünümü seçin.');
 }
 
 const empty = 'Veri bulunamadı. Dolu bir tablo seçin.';
@@ -126,7 +139,7 @@ async function readRange(file, start, end) {
 // Scan structural ASCII bytes before decoding. Even a split multibyte code
 // point stays intact. A pair of escaped quotes toggles the state twice,
 // including when the second quote is at the start of the next read.
-async function* records(file, size, progress, signal) {
+async function* records(file, size, progress, signal, lines) {
   let start = 0,
     quoted = false,
     pendingCR = false;
@@ -138,14 +151,26 @@ async function* records(file, size, progress, signal) {
     const last = pos + bytes.length === file.size;
     let boundary = pendingCR && bytes[0] !== 10 ? 0 : -1;
     pendingCR = false;
-    for (let i = 0; i < bytes.length; i++) {
-      const b = bytes[i];
-      if (b === 34) quoted = !quoted;
-      else if (!quoted) {
-        if (b === 10) boundary = i + 1;
-        else if (b === 13) {
-          if (i + 1 === bytes.length) pendingCR = true;
-          else if (bytes[i + 1] !== 10) boundary = i + 1;
+    if (lines || (!quoted && !bytes.includes(34))) {
+      // Only the final record boundary matters. Leave an ambiguous trailing
+      // CR for the next window, where it may be followed by LF.
+      pendingCR = bytes.at(-1) === 13;
+      for (let i = bytes.length - 1 - Number(pendingCR); i >= 0; i--) {
+        if (bytes[i] === 10 || bytes[i] === 13) {
+          boundary = i + 1;
+          break;
+        }
+      }
+    } else {
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (b === 34) quoted = !quoted;
+        else if (!quoted) {
+          if (b === 10) boundary = i + 1;
+          else if (b === 13) {
+            if (i + 1 === bytes.length) pendingCR = true;
+            else if (bytes[i + 1] !== 10) boundary = i + 1;
+          }
         }
       }
     }
@@ -183,7 +208,13 @@ export async function* fileBlocks(file, delimiter = 'auto', { size = READ_SIZE, 
     width,
     nonempty = false;
   if (!Number.isSafeInteger(size) || size <= 0) throw new RangeError('Geçersiz okuma boyutu.');
-  for await (const { start, end, text, unterminated } of records(file, size, progress, signal)) {
+  for await (const { start, end, text, unterminated } of records(
+    file,
+    size,
+    progress,
+    signal,
+    delimiter === 'lines',
+  )) {
     if (unterminated) throw new Error(first + 1 + '. satırda kapanmayan tırnak var.');
     checkText(text);
     if (/\S/u.test(text)) nonempty = true;

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
-      content="CSV ve TSV dosyalarını cihazınızda birleştirin, hassas verileri inceleyip maskeleyin ve seçtiğiniz kayıtları aktarın."
+      content="Her tür dosyayı cihazınızda inceleyin. Tabloları birleştirin, hassas verileri maskeleyin ve seçtiğiniz kayıtları CSV’ye aktarın."
     />
     <title>SafeExport · Atelance</title>
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -54,7 +54,7 @@
       <section id="hero">
         <div class="intro">
           <h1>Güvenli dışa aktarım<span class="period">.</span></h1>
-          <p>Dosyaları birleştirin, verileri temizleyin ve hassas bilgileri maskeleyin.</p>
+          <p>Her tür dosyayı açın, tabloları birleştirin ve hassas bilgileri maskeleyin.</p>
         </div>
         <div class="actions">
           <button class="primary" id="open"><i data-icon="upload"></i>Dosya yükle</button>
@@ -62,13 +62,7 @@
             <i data-icon="clipboard-paste"></i>Veri yapıştır<kbd aria-hidden="true">Ctrl V</kbd>
           </button>
         </div>
-        <input
-          type="file"
-          id="file"
-          multiple
-          accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
-          hidden
-        />
+        <input type="file" id="file" multiple hidden />
       </section>
       <div class="workspace">
         <section class="panel preview" id="preview" aria-label="Veri önizleme">
@@ -98,6 +92,16 @@
             <div class="file-info">
               <div>
                 <h2 id="source"></h2>
+                <button
+                  id="source-details"
+                  class="icon"
+                  title="Kaynak dosyayı incele"
+                  aria-label="Kaynak dosyayı incele"
+                  aria-haspopup="dialog"
+                  hidden
+                >
+                  <i data-icon="scan-line"></i>
+                </button>
                 <span id="sample">Örnek<span> veri</span></span>
               </div>
               <p id="stats"></p>
@@ -324,6 +328,7 @@
         <span id="percent"></span>
       </div>
       <progress aria-labelledby="work-title" max="100" value="0"></progress>
+      <div class="opening-preview" hidden></div>
       <div class="dialog-actions">
         <span id="work-detail"></span>
         <button type="button" id="stop">İptal</button>

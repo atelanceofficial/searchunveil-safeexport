@@ -49,6 +49,7 @@ export async function testCapacity(page) {
     const observer = new MutationObserver(() => {
       const progress = document.querySelector('#work progress').value;
       if (progress > 0 && progress < 100) {
+        window.sampleText = document.querySelector('#work .opening-preview').textContent;
         observer.disconnect();
         document.querySelector('#stop').click();
         window.didCancel = true;
@@ -66,9 +67,13 @@ export async function testCapacity(page) {
   await page.waitForFunction(() => window.didCancel && !document.querySelector('#work').open);
   assert.equal(await text('#source'), 'trafik-raporu.csv');
   assert.equal(await page.isVisible('#modal'), false);
+  assert.match(await page.evaluate(() => window.sampleText), /001İzmir\[GİZLİ\]/);
+  assert.doesNotMatch(await page.evaluate(() => window.sampleText), /@/);
+  assert.equal(await text('#work .opening-preview'), '');
 
   await upload('büyük.csv', data);
   await loaded('büyük.csv');
+  assert.equal(await text('#work .opening-preview'), '');
   await range('60.001');
   assert.equal(await text('#summary'), '1 hücre korundu');
   assert.equal(await page.isVisible('#saveDisk'), true);

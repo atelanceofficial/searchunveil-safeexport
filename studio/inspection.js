@@ -17,12 +17,29 @@ const iban = /(?:^|[^a-z0-9])tr(?:[ \u00a0-]?\d){8}(?:[ \u00a0-]?[a-z0-9]){16}(?
 const identifier = /(?:^|\D)[1-9]\d{10}(?!\d)/;
 
 export function sensitiveKinds(value) {
+  if (value.length < 6) return 0;
   let kinds = value.includes('@') && mail.test(value) ? 1 : 0;
   if (value.length < 10 || !/\d{2}/.test(value)) return kinds;
   if (phone.test(value)) kinds |= 2;
   if (value.length >= 26 && iban.test(value)) kinds |= 4;
   if (identifier.test(value)) kinds |= 8;
   return kinds;
+}
+
+// Send only a small, privacy-filtered sample across the worker boundary.
+// This is provisional. A later malformed record must still reject the import.
+export function openingPreview(rows) {
+  let redacted = false;
+  const cells = rows.slice(0, 4).map((row) =>
+    row.slice(0, 3).map((value) => {
+      if (value.length > 512 || sensitiveKinds(value)) {
+        redacted = true;
+        return MASK;
+      }
+      return value.length > 60 ? value.slice(0, 60) + '…' : value;
+    }),
+  );
+  return { cells, redacted, width: rows[0].length };
 }
 
 // A fixed-size histogram counts intersections exactly. No sampled personal

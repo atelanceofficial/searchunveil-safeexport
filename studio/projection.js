@@ -13,39 +13,42 @@ export function projectRow(row, id, options, edits, meta) {
   const header = hasHeaders && id === 0;
   const changes = edits?.get(id);
   let blank = !header;
-  const values = columns.map((j) => {
+  const values = new Array(columns.length);
+  for (let i = 0; i < columns.length; i++) {
+    const j = columns[i];
     const value = changes?.get(j) ?? row[j];
-    if (header || !value) return value;
+    if (header || !value) {
+      values[i] = value;
+      continue;
+    }
     const clean = audit || trim || dropEmpty ? value.trim() : value;
     if (clean) blank = false;
-    if (masked.has(j)) return MASK;
+    if (masked.size && masked.has(j)) {
+      values[i] = MASK;
+      continue;
+    }
     if (audit && clean !== value) audit.spaces++;
     if (audit || personal) {
       const kinds = sensitiveKinds(value);
       if (audit && kinds) recordHit(audit, kinds, j);
       if (personal & kinds) {
         meta?.locked?.add(j);
-        return MASK;
+        values[i] = MASK;
+        continue;
       }
       if (audit && kinds) meta.pending++;
     }
-    return trim ? clean : value;
-  });
+    values[i] = trim ? clean : value;
+  }
   if (audit && blank) audit.blank++;
   return dropEmpty && blank ? null : values;
 }
 
-// A complete projection is materialized for at most one read window at a time.
-// For large inputs the caller supplies the exact duplicate mask for this window.
-export function project(rows, options, { first = 0, edits, skip, audit } = {}) {
+// Visitors can accumulate block statistics without keeping every projected
+// row, an index array and large row sets alive at the same time.
+export function visitRows(rows, options, { first = 0, edits, skip, audit }, visit) {
   const seen = options.unique && !skip ? new Set() : null;
-  const data = [];
-  const indices = [];
-  const protectedRows = new Set();
-  const reviewRows = new Set();
   const meta = audit && { audit, pending: 0 };
-  let pendingCount = 0;
-  let protectedCount = 0;
   for (let i = 0; i < rows.length; i++) {
     const id = i + first;
     // Count candidates before suppression, so a rule can always be turned
@@ -58,9 +61,21 @@ export function project(rows, options, { first = 0, edits, skip, audit } = {}) {
       if (seen.has(key)) continue;
       seen.add(key);
     }
-    if (meta?.pending) {
+    visit(row, id, meta?.pending || 0);
+  }
+}
+
+export function project(rows, options, config = {}) {
+  const data = [];
+  const indices = [];
+  const protectedRows = new Set();
+  const reviewRows = new Set();
+  let pendingCount = 0;
+  let protectedCount = 0;
+  visitRows(rows, options, config, (row, id, pending) => {
+    if (pending) {
       reviewRows.add(data.length);
-      pendingCount += meta.pending;
+      pendingCount += pending;
     }
     for (const value of row) {
       if (needsFormulaGuard(value)) {
@@ -70,6 +85,6 @@ export function project(rows, options, { first = 0, edits, skip, audit } = {}) {
     }
     indices.push(id);
     data.push(row);
-  }
+  });
   return { data, indices, protectedRows, protectedCount, reviewRows, pendingCount };
 }

@@ -1,8 +1,8 @@
 import { formatCsv, needsFormulaGuard } from '../dist/format.js';
 import { fileBlocks, READ_SIZE, readBlock } from './import.js';
 import { mergeBlocks, readMergedBlock } from './merge.js';
-import { inspection, collectInspection } from './inspection.js';
-import { cellValue, project, projectRow } from './projection.js';
+import { inspection, collectInspection, openingPreview } from './inspection.js';
+import { cellValue, visitRows, projectRow } from './projection.js';
 
 import { bits, has, set, findDuplicates } from './duplicates.js';
 
@@ -32,55 +32,69 @@ function describe(table, range, rows, dropped) {
     table.labels = structuredClone(labels);
   }
   const audit = inspection();
-  const { data, indices, protectedRows, protectedCount, reviewRows, pendingCount } = project(rows, options, {
-    audit,
-    first,
-    edits,
-    skip: dropped ? (i) => has(dropped, i) : null,
-  });
-  const kept = data.length === rows.length ? null : bits(rows.length);
-  const guarded = protectedCount ? bits(rows.length) : null;
-  const sensitive = pendingCount ? bits(rows.length) : null;
-  // One bit per nonnumeric column keeps block metadata small on very wide files.
+  const kept = options.unique || options.dropEmpty ? bits(rows.length) : null;
+  let guarded = null,
+    sensitive = null,
+    count = 0,
+    protectedCount = 0,
+    pendingCount = 0,
+    guardRows = 0,
+    reviewRows = 0;
   const textColumns = bits(options.columns.length);
   const report = [];
-  for (let i = 0; i < data.length; i++) {
-    const id = indices[i];
-    if (kept) set(kept, id - first);
-    if (reviewRows.has(i)) set(sensitive, id - first);
-    if (!options.hasHeaders || id > 0) {
-      for (let j = 0; j < options.columns.length; j++) {
-        const value = data[i][j];
-        if (value && !has(textColumns, j) && !/^%?\d[\d.,]*%?$/.test(value)) set(textColumns, j);
+  visitRows(
+    rows,
+    options,
+    {
+      audit,
+      first,
+      edits,
+      skip: dropped ? (i) => has(dropped, i) : null,
+    },
+    (row, id, pending) => {
+      count++;
+      const local = id - first;
+      if (kept) set(kept, local);
+      if (pending) {
+        set((sensitive ??= bits(rows.length)), local);
+        reviewRows++;
+        pendingCount += pending;
       }
-    }
-    if (!protectedRows.has(i)) continue;
-    set(guarded, id - first);
-    if (report.length >= 5) continue;
-    for (let j = 0; j < data[i].length && report.length < 5; j++) {
-      const value = data[i][j];
-      if (needsFormulaGuard(value)) {
-        report.push({
-          id,
-          column: options.columns[j],
-          value: value.slice(0, 90) + (value.length > 90 ? '…' : ''),
-        });
+      const numeric = !options.hasHeaders || id > 0;
+      let protectedRow = false;
+      for (let j = 0; j < row.length; j++) {
+        const value = row[j];
+        if (!value) continue;
+        if (numeric && !has(textColumns, j) && !/^%?\d[\d.,]*%?$/.test(value)) set(textColumns, j);
+        if (!needsFormulaGuard(value)) continue;
+        protectedCount++;
+        protectedRow = true;
+        if (report.length < 5)
+          report.push({
+            id,
+            column: options.columns[j],
+            value: value.slice(0, 90) + (value.length > 90 ? '…' : ''),
+          });
       }
-    }
-  }
+      if (protectedRow) {
+        set((guarded ??= bits(rows.length)), local);
+        guardRows++;
+      }
+    },
+  );
   return {
     ...range,
     audit,
     length: rows.length,
-    count: data.length,
-    kept,
+    count,
+    kept: count === rows.length ? null : kept,
     guarded,
     textColumns,
     protectedCount,
-    guardRows: protectedRows.size,
+    guardRows,
     sensitive,
     pendingCount,
-    reviewRows: reviewRows.size,
+    reviewRows,
     // A short slice can keep the entire decoded source block alive in V8.
     // Detach the few samples retained for incremental report updates.
     report: report.length ? structuredClone(report) : report,
@@ -135,9 +149,10 @@ export async function openTable({ file, delimiter = 'auto', data, sources, addSo
         personal: 0,
         trim: false,
         dropEmpty: false,
-        hasHeaders: !!sources || rows.length > 1 || end < (file?.size ?? 0),
+        hasHeaders: !!sources || (detected !== 'lines' && (rows.length > 1 || end < (file?.size ?? 0))),
       };
       if (data || (!sources && file.size <= READ_SIZE && file.size === end)) table.memory = rows;
+      if (file && end < file.size) context.preview?.(openingPreview(rows));
     }
     table.blocks.push(describe(table, { start, end, first, source }, rows));
   }

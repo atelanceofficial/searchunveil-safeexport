@@ -427,8 +427,8 @@ export function createFiles(app) {
       if (await mayReplace('Örnek trafik raporu')) await sample();
     },
     /**
-     * A table made inside the page, such as an answer, opened as a file of its own. `about` is `{ known, given }`: how it
-     * writes numbers, and what its columns hold.
+     * A table made inside the page, such as an answer, opened as a file of its own. `about` is `{ known, given, people }`:
+     * how it writes numbers, what its columns hold, and who stands in its headings.
      */
     async openRows(rows, name, about) {
       if (!(await mayReplace(name))) return;

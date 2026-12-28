@@ -11,6 +11,7 @@ import {
   columnContext,
   detect,
   detectHeading,
+  detectHeadings,
   explains,
   findBirths,
   leftOver,
@@ -22,7 +23,7 @@ import { readPeriod } from './values.js';
 import { createWatcher, inferReplaced, inferType, isOrdered, measured } from './infer.js';
 import { FULL, HIDDEN, createMasker } from './mask.js';
 import { readMerged, readMergedBlock, unify } from './merge.js';
-import { areNames, headPeople, isGiven, isSumLabel, sumTail } from './people.js';
+import { areNames, isSumLabel, sumTail } from './people.js';
 import { compileSteps, fold, lower, rulesFor, typeAfter } from './text.js';
 import { asksForTotals, createTotals, isTotalNow } from './totals.js';
 
@@ -259,14 +260,14 @@ export function createProjector(table) {
     const header = hasHeaders && id === 0;
     const edit = edits.size ? edits.get(id) : undefined;
     const isTotal = !header && !!table.totals?.has(id);
-    const people = header && headPeople(source.map((own, column) => edit?.get(column) ?? own ?? ''));
+    const headings = header && detectHeadings(source.map((own, column) => edit?.get(column) ?? own ?? ''), table.people);
     for (let i = 0; i < width; i++) {
       const value = values[i];
       let state = BLANK;
       if (value) {
         let chosen = modes[i];
         let flags = 0;
-        if (header) flags = detectHeading(value) | (people && isGiven(value) ? NAME : 0);
+        if (header) flags = headings[columns[i]].flags;
         else if (note || personal || (chosen && chosen !== FULL)) {
           flags = detect(value, contexts[i]);
           if (steps[i] || edit?.has(columns[i])) flags |= left(value, source, edit, columns[i], contexts[i], flags);
@@ -287,12 +288,13 @@ export function createProjector(table) {
           const own = chosen ? flags : flags & personal;
           const tail = isTotal ? sumTail(value) : '';
           values[i] = header
-            ? mask.heading(value, own, chosen ?? mode)
+            ? mask.heading(value, own, chosen ?? mode, headings[columns[i]].names)
             : mask(tail ? value.slice(0, -tail.length) : value, own, chosen ?? mode, !!chosen) + tail;
           state = MASKED;
           open &= ~personal;
           // Where only a part is hidden, another kind may stay readable in the rest.
-          if (open) open = chosen || mode === FULL ? 0 : open & detect(remains(value, flags & personal), contexts[i]);
+          if (chosen || values[i] === HIDDEN || (mode === FULL && !header)) open = 0;
+          else if (open && !header) open &= detect(remains(value, flags & personal), contexts[i]);
           if (note) {
             note.masked++;
             if (!chosen) note.locked?.add(columns[i]);
@@ -483,12 +485,14 @@ function scan(table, projector, { first, start, end, source, repaired }, rows, {
       seen.add(key);
     }
     note.pending = note.guards = note.masked = note.allowed = 0;
+    const before = header ? [...clean] : null;
     const values = projector.finish(clean, id, note, rows[i]);
     if (kept) setBit(kept, i);
     if (header) {
       table.openHeadings = options.columns.filter((_, place) => note.states[place] === OPEN);
       for (const [place, value] of values.entries()) {
-        if (note.states[place] === MASKED) table.labels[options.columns[place]] = value;
+        // Of a heading that shows two kinds of data, one may be hidden while the other still stands open.
+        if (value !== before[place]) table.labels[options.columns[place]] = value;
         if (isRisky(value) && report.length < 12) report.push({ id, column: options.columns[place], value: excerpt(value) });
       }
     } else {
@@ -648,10 +652,11 @@ function isData(label, below, people) {
  * `known[column]` may tell `{ style, order }` of numbers and dates whose notation is certain, because a reader or this
  * page has written them. Several files have it in their `sources`. `given` is what a table that was made from another one
  * inherits: `Map<column, flags>` as in `columnContext`. `above` rows of the file stood over the headings and were left out.
- * `isChosen` tells that somebody has named the first row the headings, whatever stands in it.
+ * `isChosen` tells that somebody has named the first row the headings, whatever stands in it. `people` are names that
+ * are known to stand in the headings, because the table was made from another one.
  */
-export async function openTable({ file, delimiter = 'auto', data, sources, addSource, repair = false, known, given, above = 0, isChosen = false }, run = {}) {
-  const table = { file, delimiter, repair, above, edits: new Map(), blocks: [], origin: newId() };
+export async function openTable({ file, delimiter = 'auto', data, sources, addSource, repair = false, known, given, above = 0, isChosen = false, people: named }, run = {}) {
+  const table = { file, delimiter, repair, above, people: named, edits: new Map(), blocks: [], origin: newId() };
   if (sources) table.sources = sources.map((source) => ({ ...source }));
   else table.known = known;
   const blocks = sources

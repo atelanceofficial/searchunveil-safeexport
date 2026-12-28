@@ -1,6 +1,6 @@
 // A recipe is a set of rules: column names, masks, conditions and output choices. Saved once, it prepares next month's
 // file in one step. It holds no rows, but a condition or a replacement may name a value, so personal ones are left out.
-import { DETECTORS, detect, detectHeading, remains } from './detect.js';
+import { DETECTORS, detect, detectHeadings, remains } from './detect.js';
 import { OPERATORS, moveCondition } from './filter.js';
 import { FORMATS } from './formats/index.js';
 import { ALIAS, FULL, PARTIAL, createMasker } from './mask.js';
@@ -19,15 +19,19 @@ const same = (label) => fold(clean(label)).replace(/\s+/g, ' ');
 const { heading: hide } = createMasker('');
 /**
  * A heading may hold an example of what is asked for: "Telefonunuz (örn. 0532 …)". A recipe keeps its words, finds the
- * column by them and leaves the number out. Nothing is left of a heading that is nothing but personal data.
+ * column by them and leaves the number out. Nothing is left of a heading that is nothing but personal data, or that
+ * names somebody: without the name, "Ayşe Yılmaz Giriş" could be anybody's column.
  */
-function discreet(label) {
-  const flags = detectHeading(String(label ?? ''));
-  if (!flags) return label;
-  return remains(label, flags).trim() ? hide(label, flags, FULL) : undefined;
+function discreet(labels, people) {
+  const found = detectHeadings(labels.map((label) => String(label ?? '')), people);
+  return labels.map((label, column) => {
+    const { flags } = found[column];
+    if (!flags) return label;
+    return remains(label, flags).trim() ? hide(label, flags, FULL) : undefined;
+  });
 }
 /** The headings that a recipe cannot name without naming somebody. */
-export const unnamed = (original) => original.flatMap((label, column) => (discreet(label) === undefined ? [column] : []));
+export const unnamed = (original, people) => discreet(original, people).flatMap((label, column) => (label === undefined ? [column] : []));
 
 const keysOf = (flags) => DETECTORS.filter(({ flag }) => flags & flag).map(({ key }) => key);
 const flagsOf = (keys) => DETECTORS.reduce((flags, { flag, key }) => (keys.includes(key) ? flags | flag : flags), 0);
@@ -55,12 +59,15 @@ export function createRecipe({ table, original, name, output = {}, keepPersonal 
   if (!options.hasHeaders) throw new Error('Tarif için tablonun başlık satırı olmalı.');
   const left = keepPersonal ? new Set() : namedIn(table).personal;
   // A column that cannot be named is one the recipe has never seen: next time it stays out of the output, and is reported.
-  const names = original.map((own) => (keepPersonal ? clean(own) : discreet(own) === undefined ? undefined : clean(discreet(own))));
+  const quiet = keepPersonal ? original : discreet(original, table.people);
+  const names = quiet.map((own) => (own === undefined ? undefined : clean(own)));
   const label = (column) => names[column];
   const named = (columns) => columns.map(label).filter((own) => own !== undefined);
   const renames = {};
-  for (const [column, value] of edits.get(0) ?? []) {
-    const own = clean(keepPersonal ? value : discreet(value));
+  const written = original.map((own, column) => edits.get(0)?.get(column) ?? own);
+  const renamed = keepPersonal ? written : discreet(written, table.people);
+  for (const column of edits.get(0)?.keys() ?? []) {
+    const own = clean(renamed[column]);
     if (names[column] !== undefined && own && own !== names[column]) renames[names[column]] = own;
   }
   const transforms = {};
@@ -186,7 +193,7 @@ export function applyRecipe(table, recipe, original) {
   if (!table.options.hasHeaders) throw new Error('Tarif için tablonun başlık satırı olmalı.');
   const places = new Map();
   const written = original.map((label, column) => table.edits.get(0)?.get(column) ?? label);
-  const quiet = original.map((label) => discreet(label) ?? '');
+  const quiet = discreet(original, table.people).map((label) => label ?? '');
   for (const names of [original, written, quiet])
     names.forEach((label, column) => {
       const key = same(label);

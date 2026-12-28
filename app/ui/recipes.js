@@ -63,7 +63,7 @@ export function createRecipes(app) {
     const { format, delimiter, byteOrderMark } = app.output.state;
     const recipe = createRecipe({ table: session.table, original: session.headers, name, output: { format, delimiter, byteOrderMark }, keepPersonal });
     const left = keepPersonal ? 0 : namedIn(session.table).personal.size;
-    const lost = keepPersonal ? 0 : unnamed(session.headers).length;
+    const lost = keepPersonal ? 0 : unnamed(session.headers, session.table.people).length;
     const at = all.findIndex((own) => own.recipe.name.toLocaleLowerCase('tr') === recipe.name.toLocaleLowerCase('tr'));
     if (at >= 0) all[at] = { ...all[at], recipe };
     else all = [{ id: Date.now().toString(36), recipe }, ...all].slice(0, LIMIT);
@@ -216,7 +216,7 @@ export function createRecipes(app) {
       const texts = [...new Set(named.kept)];
       const more = texts.length - SHOWN;
       const shown = [...texts.slice(0, SHOWN).map(quoted), more > 0 && `${num(more)} değer daha`].filter(Boolean);
-      const lost = headed ? unnamed(session.headers).length : 0;
+      const lost = headed ? unnamed(session.headers, session.table.people).length : 0;
       const left = listed([named.personal.size && `${num(named.personal.size)} koşul`, lost && `${num(lost)} sütun adı`].filter(Boolean));
       values.replaceChildren(
         ...[

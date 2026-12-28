@@ -1,6 +1,6 @@
 // Questions about the table: how they are worded, and the panel that shows what came out.
 import { formatCell } from '../engine/csv.js';
-import { ALL } from '../engine/detect.js';
+import { ALL, detectHeadings } from '../engine/detect.js';
 import { measured } from '../engine/infer.js';
 import { OPERATIONS, answerNotation, answerRows, answerTitle } from '../engine/profile.js';
 import { columnName, outputType, wholeView } from '../engine/table.js';
@@ -52,7 +52,7 @@ export function answerPanel(app, ask, result) {
   const save = h('button', { type: 'button', class: 'link', onclick: () => guard(save, 'indir', saveRows) });
   const copy = h('button', { type: 'button', class: 'link', onclick: () => guard(copy, 'kopyala', copyRows) }, 'Kopyala');
   const actions = [
-    h('button', { type: 'button', class: 'line-button', onclick: () => app.files.openRows(rows(), fileName() + '.csv', { known: notation(), given: given() }) }, 'Tablo olarak aç'),
+    h('button', { type: 'button', class: 'line-button', onclick: () => app.files.openRows(rows(), fileName() + '.csv', { known: notation(), ...inherited() }) }, 'Tablo olarak aç'),
     save,
     copy,
   ];
@@ -69,31 +69,42 @@ export function answerPanel(app, ask, result) {
 
   const rows = () => answerRows(session.table, shown());
   const notation = () => answerNotation(session.table, shown());
-  /** What the table that was asked knows about its columns: a few names on their own would not be recognised. */
-  function given() {
-    if (result.purses) return undefined;
-    const of = (column) => session.table.context.get(column) ?? 0;
+  /**
+   * What the table that was asked knows about its columns, and the people in their headings: a few names on their own
+   * would not be recognised.
+   */
+  function inherited() {
+    const { table } = session;
+    const headings = table.options.hasHeaders ? session.headers.map((own, column) => table.edits.get(0)?.get(column) ?? own) : [];
+    const people = detectHeadings(headings, table.people).flatMap(({ names }, column) =>
+      column === result.by || column === result.column ? names.map(({ start, end }) => headings[column].slice(start, end)) : [],
+    );
+    if (result.purses) return { people };
+    const of = (column) => table.context.get(column) ?? 0;
     const value = ['min', 'max'].includes(result.op) ? of(result.column) : 0;
-    return new Map(result.groups ? [[0, of(result.by)], [1, value]] : [[0, value]]);
+    return { people, given: new Map(result.groups ? [[0, of(result.by)], [1, value]] : [[0, value]]) };
   }
   const fileName = () => cleanName(answerTitle(session.table, result), '') || 'yanit';
+  /** With `personal` the name keeps nobody either. */
+  const quietName = (personal) => (detectHeadings([fileName()], inherited().people)[0].flags & personal ? 'yanit' : fileName());
   /** Open personal data is asked about here as well. `run` gets the categories that have to be masked first. */
   function guard(anchor, act, run) {
     const { allowed, allowedColumns } = session.options;
-    const free = [ask.column, ask.by].some((column) => allowedColumns.has(column));
-    const { count, flags } = openAmong(rows(), free ? ALL : allowed, given());
+    const free = (column) => (allowedColumns.has(column) ? ALL : allowed);
+    const amount = free(result.column);
+    const { count, flags } = openAmong(rows(), result.purses ? [allowed, amount] : result.groups ? [free(result.by), amount] : [amount], inherited());
     if (!count) return run(0);
     askOpen(anchor, count, { act, mask: () => run(flags), leave: () => run(0) });
   }
   /** The answer as a table of its own, under the rules of the table that was asked. */
   async function answerTable(personal) {
-    const table = await host.run('open', { data: rows(), known: notation(), given: given() });
+    const table = await host.run('open', { data: rows(), known: notation(), ...inherited() });
     const { mode, key } = session.options;
     return personal ? host.run('revise', { table, options: { ...table.options, personal, mode, key } }) : table;
   }
   /** An answer leaves in the format that is chosen for the table. */
   async function saveRows(personal) {
-    const name = fileName();
+    const name = quietName(personal);
     const { format, options } = app.output.plan();
     const { extension, mime } = formatOf(format);
     try {
@@ -111,7 +122,7 @@ export function answerPanel(app, ask, result) {
       if (personal) {
         const table = await answerTable(personal);
         const masked = await host.run('rows', { table, view: wholeView(table), offset: 0, limit: lines.length });
-        lines = [lines[0], ...masked.map(({ values }) => values)];
+        lines = [table.labels, ...masked.map(({ values }) => values)];
       }
       return lines.map((line) => line.map((value) => formatCell(value, '\t')).join('\t')).join('\n');
     };

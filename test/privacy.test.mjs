@@ -6,7 +6,7 @@ import { ADDRESS, ALL, BIRTH, CARD, EMAIL, IBAN, IDENTITY, NAME, PHONE, PLACES, 
 import { exportChunks } from '../app/engine/formats/index.js';
 import { ALIAS, FULL, HIDDEN, PARTIAL, createMasker } from '../app/engine/mask.js';
 import { answer } from '../app/engine/profile.js';
-import { applyRecipe, createRecipe, namedIn, readRecipe } from '../app/engine/recipe.js';
+import { applyRecipe, createRecipe, namedIn, readRecipe, unnamed } from '../app/engine/recipe.js';
 import { controlReport } from '../app/engine/report.js';
 import { newKey, openTable, searchTable, wholeView } from '../app/engine/table.js';
 import { change, csv, edit, rows } from './support/engine.mjs';
@@ -138,6 +138,89 @@ test('people who stand in the headings of a plan are people', async () => {
   assert.equal(await csv(masked), '\ufeffTarih,[GİZLİ],[GİZLİ]\r\n01.02.2026,8,7\r\n02.02.2026,8,8\r\n');
   // The name stays covered when the other people leave the table.
   assert.equal(await csv(await change(masked, { columns: [0, 1] })), '\ufeffTarih,[GİZLİ]\r\n01.02.2026,8\r\n02.02.2026,8\r\n');
+});
+
+/** A table that is nothing but these headings and some numbers. */
+const headed = (line, more) => {
+  const labels = line.split(';');
+  return openTable({ data: [labels, labels.map((_, i) => String(10 + i)), labels.map((_, i) => String(4 + 2 * i))], ...more });
+};
+
+test('a mask takes the name out of a heading and leaves its other words', async () => {
+  const cases = {
+    'Tarih;Ayşe Yılmaz Giriş;Ayşe Yılmaz Çıkış': 'Tarih;[GİZLİ] Giriş;[GİZLİ] Çıkış',
+    'Ay;Ayşe Yılmaz Toplam;Genel Toplam': 'Ay;[GİZLİ] Toplam;Genel Toplam',
+    'Ay;Ayşe Yılmaz (TL);Mehmet Demir (TL)': 'Ay;[GİZLİ] (TL);[GİZLİ] (TL)',
+    'Ad;Ayşe Yılmaz - Mart;Mehmet Demir - Mart': 'Ad;[GİZLİ] - Mart;[GİZLİ] - Mart',
+    'Ay;Mart Ayşe Yılmaz;Nisan Ayşe Yılmaz': 'Ay;Mart [GİZLİ];Nisan [GİZLİ]',
+    'Ay;1. Ayşe Yılmaz;2. Mehmet Demir': 'Ay;1. [GİZLİ];2. [GİZLİ]',
+    'Ay;Ayşe Yılmaz/Hafta 1;Mehmet Demir/Hafta 1': 'Ay;[GİZLİ]/Hafta 1;[GİZLİ]/Hafta 1',
+    'Ay;Ayşe Yılmaz’ın Notu;MEHMET DEMİR SAAT': 'Ay;[GİZLİ] Notu;[GİZLİ] SAAT',
+    'Ay;ayse_yilmaz_giris;Yılmaz Ayşe Toplam': 'Ay;[GİZLİ]_giris;[GİZLİ] Toplam',
+    'Ay;Ayşe Gül Yılmaz Saat;A. Yılmaz Toplam;A.Yılmaz': 'Ay;[GİZLİ] Saat;[GİZLİ] Toplam;[GİZLİ]',
+    'Ay;Ayşe Hanım;Rojbin Hanım;Dr. Aksoy Muayene': 'Ay;[GİZLİ];[GİZLİ];Dr. [GİZLİ] Muayene',
+    'Ay;Ayşe Hamzaçebi Prim;Ayşe Y.;Mehmet Ali Notu': 'Ay;[GİZLİ] Prim;[GİZLİ];[GİZLİ] Notu',
+    'Ay;John Smith Hours;Mary Johnson Hours;Total Hours': 'Ay;[GİZLİ] Hours;[GİZLİ] Hours;Total Hours',
+    // A given name needs others beside it, a name that is a word as well needs headings that are built the same.
+    'Ay;Ayşe Toplam;Mehmet Toplam;Deniz Toplam;Ada No': 'Ay;[GİZLİ] Toplam;[GİZLİ] Toplam;[GİZLİ] Toplam;Ada No',
+    'Ay;Giriş (Ayşe);Giriş (Mehmet)': 'Ay;Giriş ([GİZLİ]);Giriş ([GİZLİ])',
+    'Ay;Deniz Yılmaz;Barış Demir;Toplam': 'Ay;[GİZLİ];[GİZLİ];Toplam',
+    'Ay;Ayşe;Mehmet;Eylül': 'Ay;[GİZLİ];[GİZLİ];[GİZLİ]',
+    'Ay;Ayşe;Mehmet;Eylül;Ekim': 'Ay;[GİZLİ];[GİZLİ];Eylül;Ekim',
+    // No list knows these, but they stand where the others do.
+    'Ay;Ayşe;Rojbin;Mehmet;Toplam': 'Ay;[GİZLİ];[GİZLİ];[GİZLİ];Toplam',
+    'Ay;Ayşe Yılmaz;Mehmet Demir;Rojbin Hamzaçebi;Resmi Tatil': 'Ay;[GİZLİ];[GİZLİ];[GİZLİ];Resmi Tatil',
+    'Ay;Rojbin Zırhlı Giriş;Ayşe Yılmaz Giriş;Mehmet Demir Giriş;Toplam Giriş': 'Ay;[GİZLİ] Giriş;[GİZLİ] Giriş;[GİZLİ] Giriş;Toplam Giriş',
+    'Ay;Ayşe;Renk;Kumaş;Desen;Mehmet': 'Ay;[GİZLİ];Renk;Kumaş;Desen;[GİZLİ]',
+  };
+  for (const [line, wanted] of Object.entries(cases)) {
+    const table = await headed(line);
+    const next = await change(table, { personal: NAME });
+    assert.equal(next.labels.join(';'), wanted, line);
+    assert.deepEqual([next.pendingCount, next.maskedCount], [0, wanted.split(';').filter((label) => label.includes(HIDDEN)).length], line);
+    assert.deepEqual(table.openHeadings, wanted.split(';').flatMap((label, column) => (label.includes(HIDDEN) ? [column] : [])), line);
+  }
+});
+
+test('ordinary headings are nobody, even when their words are names as well', async () => {
+  const lines = [
+    'Tarih;Selin;Fiyat', 'Tarih;Selin Satış;Stok', 'Can Güvenliği;Deniz Suyu;Güven Aralığı', 'Ada No;Parsel No;Pafta', 'Son Ay;Önceki Ay;Ay Sonu;Gün Sayısı',
+    'S. No;Op. Tarihi;Uzm. Görüşü;Dr. Adı', '1. Ay;2. Ay;3. Ay', 'B. Fiyat;T. Fiyat;G. Toplam', 'Fevzi Çakmak Mah.;Kazım Karabekir Cad.', 'Toprak Türü;Çiçek Adedi;Yaprak Sayısı;İnci Çapı', 'Demir Miktarı;Çelik Türü;Kaya Tipi;Kara Yolu',
+    'Temel Ücret;Prim;Kesinti;Net Ücret', 'Nisan;Mayıs;Haziran;Eylül;Kasım', 'Pazartesi;Salı;Cuma', 'Işık Şiddeti;Rüzgar Hızı;Nehir Debisi', 'Barış Süreci;Umut Vakfı;Zafer Bayramı',
+    'Emir No;Emir Türü;Basın;Sema', 'First Name;Total Sales;Open;Close', 'Fatih;Eyüp;Beykoz;Şişli',
+  ];
+  for (const line of lines) assert.deepEqual((await headed(line)).openHeadings, [], line);
+});
+
+test('a name in a heading is hidden the same way as in a cell', async () => {
+  const data = [['Temsilci', 'Ayşe Yılmaz Giriş', 'Telefon'], ['Ayşe Yılmaz', '8', '0532 111 22 33'], ['Mehmet Demir', '9', '0533 111 22 33'], ['Ayşe Yılmaz', '7', '0532 111 22 33']];
+  const table = await openTable({ data });
+  assert.equal((await change(table, { personal: NAME, mode: PARTIAL })).labels[1], 'A••• Y••• Giriş');
+  const alias = await change(table, { personal: NAME, mode: ALIAS });
+  assert.equal(alias.labels[1], `${(await rows(alias))[0].values[0]} Giriş`);
+  assert.equal((await change(table, { masks: new Map([[1, FULL]]) })).labels[1], '[GİZLİ] Giriş', 'The words stay in a hidden column, too');
+  assert.equal((await change(await headed('Ay;Ayşe Yılmaz ayse@firma.com'), { hasHeaders: true, personal: ALL })).labels[1], '[GİZLİ] [GİZLİ]');
+  // What is left beside a hidden part still counts as open.
+  const mixed = await change(await headed('Ay;Ayşe Yılmaz (0532 123 45 67)'), { hasHeaders: true, personal: PHONE });
+  assert.deepEqual([mixed.labels[1], mixed.openHeadings], ['Ayşe Yılmaz ([GİZLİ])', [1]]);
+});
+
+test('a table made from another one knows who stood in its headings', async () => {
+  assert.deepEqual((await headed('Gün;Rojbin toplamı')).openHeadings, []);
+  const table = await headed('Gün;Rojbin toplamı', { people: ['Rojbin'] });
+  assert.deepEqual(table.openHeadings, [1]);
+  assert.equal((await change(table, { personal: ALL })).labels[1], '[GİZLİ] toplamı');
+});
+
+test('a recipe names nobody whose name is a part of a heading', async () => {
+  const table = await headed('Ay;Ayşe Yılmaz Giriş;Mehmet Demir Giriş;Toplam');
+  const renamed = await edit(table, 0, 3, 'Ayşe Yılmaz Notu');
+  const recipe = createRecipe({ table: renamed, original: table.labels, name: 'Aylık' });
+  assert.doesNotMatch(JSON.stringify(recipe), /Ayşe|Mehmet/);
+  assert.deepEqual([recipe.known, unnamed(table.labels)], [['Ay', 'Toplam'], [1, 2]]);
+  // Nobody has decided about these two, so they stay out next time and are reported.
+  const again = applyRecipe(table, readRecipe(JSON.stringify(recipe)), table.labels);
+  assert.deepEqual([again.options.columns, again.extra], [[0, 3], [1, 2]]);
 });
 
 test('what was left open on purpose is counted and reported', async () => {

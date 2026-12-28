@@ -128,12 +128,7 @@ describe('çıktı', { concurrency: 3 }, () => {
       await app.ready(own.name);
       await app.command('hepsini maskele');
       const take = async (name) => {
-        const main = page.locator('#export').getByRole('radio', { name, exact: true });
-        if (await main.count()) await main.click();
-        else {
-          await page.locator('#export .more').click();
-          await page.getByRole('menuitemradio', { name }).click();
-        }
+        await app.format(name);
         return app.download(() => page.click('#download'));
       };
       const book = await take('Excel');

@@ -240,7 +240,7 @@ export function createCells(app) {
     async function copyRow() {
       const { table, options } = session;
       const text = harmless(options.columns.map((own_, i) => `${columnName(table, own_)}: ${record.values[i]}`).join('\n'));
-      const open = record.states.filter((state) => state === OPEN).length;
+      const open = record.states.filter((state) => state === OPEN).length + (table.openHeadings?.length ?? 0);
       toast((await copyText(text)) ? `Satır kopyalandı${stillOpen(open)}` : NO_CLIPBOARD);
     }
     async function step(by) {

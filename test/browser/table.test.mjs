@@ -135,6 +135,35 @@ describe('tablo', { concurrency: 3 }, () => {
       assert.deepEqual((await page.evaluate(() => navigator.clipboard.readText())).split('\n').slice(1), ['[GİZLİ]\t11', '[GİZLİ]\t7']);
     }));
 
+  it('başlıktaki kişi yanıtla birlikte çıkmadan önce sorulur, dosya adında da kalmaz', () =>
+    run(async (app, page) => {
+      // "Ayşe" alone could be a dress. The heading beside it has told that she is not, and the answer has only one of them.
+      await app.open(file('vardiya.csv', 'Gün;Ayşe;Mehmet\nPazartesi;5;6\nSalı;7;8\nPazartesi;6;4\n'));
+      await app.ready('vardiya.csv');
+      await app.command('güne göre Ayşe toplamı');
+      const panel = page.locator('#panel');
+      const guard = page.locator('.popover.guard:not([inert])');
+      const take = async (how) => {
+        const { name, bytes } = await app.download(async () => {
+          await panel.getByRole('button', { name: 'CSV indir' }).click();
+          assert.match(await guard.innerText(), /^1 hücre maskelenmemiş/);
+          await guard.getByRole('button', { name: how }).click();
+        });
+        return [name, parse(bytes.toString('utf8'), ';')[0]];
+      };
+      assert.deepEqual(await take('Maskele ve indir'), ['yanit.csv', ['Gün', '[GİZLİ] toplamı']]);
+      assert.deepEqual(await take('Maskelemeden indir'), ['Gün sütununa göre Ayşe toplamı.csv', ['Gün', 'Ayşe toplamı']]);
+      await panel.getByRole('button', { name: 'Kopyala' }).click();
+      await guard.getByRole('button', { name: 'Maskele ve kopyala' }).click();
+      await page.getByText('Yanıt kopyalandı').waitFor();
+      assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Gün\t\[GİZLİ\] toplamı\n/);
+      await panel.getByRole('button', { name: 'Tablo olarak aç' }).click();
+      await app.ready('Gün sütununa göre Ayşe toplamı.csv');
+      assert.match(await app.status(), /^1 hücre maskelenmemiş/);
+      await page.click('#download');
+      assert.match(await guard.innerText(), /^1 hücre maskelenmemiş[^]*Dosya adında kişisel veri olabilir/);
+    }));
+
   it('komutla bir sütuna gidilir', () =>
     run(async (app, page) => {
       await app.command('notlar sütununa git');

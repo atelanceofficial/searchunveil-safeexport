@@ -15,6 +15,7 @@ import {
   PLATE,
   SECRET,
   WHOLE,
+  apart,
   isAddressWord,
   isToken,
   remains,
@@ -173,27 +174,30 @@ export function createMasker(key) {
       if (mode === ALIAS) return alias(text, leading(flags));
       return partial(text, strict ?? (whole && found?.length ? 0 : leading(flags)));
     }
-    const change = mode === PARTIAL ? partial : alias;
+    return replaced(text, found, mode);
+  }
+  /** Something else in these places of a text. The rest of it stays. */
+  function replaced(text, found, mode) {
+    const change = mode === PARTIAL ? partial : mode === ALIAS ? alias : () => HIDDEN;
     let out = '';
     let at = 0;
     for (const { start, end, flag, rest } of found) {
       const own = text.slice(start, end);
-      out += text.slice(at, start) + (rest ? hideAll(own) : change(own, flag));
+      out += text.slice(at, start) + (rest && mode !== FULL ? hideAll(own) : change(own, flag));
       at = end;
     }
     return out + text.slice(at);
   }
-  /** A heading keeps its words, and only the personal data in it goes: "Telefonunuz (örn. [GİZLİ])". */
-  mask.heading = (text, flags, mode) => {
-    if (mode === PARTIAL || mode === ALIAS) return mask(text, flags, mode);
-    const found = spans(text, flags) ?? [];
-    let out = '';
-    let at = 0;
-    for (const { start, end } of found) {
-      out += text.slice(at, start) + HIDDEN;
-      at = end;
-    }
-    return found.length ? out + text.slice(at) : HIDDEN;
+  /**
+   * A heading keeps its words, and only the personal data in it goes: "Telefonunuz (örn. [GİZLİ])", "[GİZLİ] Giriş".
+   * `names` are the places of the people in it.
+   */
+  mask.heading = (text, flags, mode, names = []) => {
+    const people = flags & NAME ? names.map((place) => ({ ...place, flag: NAME })) : [];
+    const others = flags & ~NAME ? spans(text, flags & ~NAME) : [];
+    // What has no place of its own takes the whole heading along.
+    if (!others || (flags & NAME && !people.length)) return mask(text, flags, mode);
+    return replaced(text, apart([...people, ...others]), mode);
   };
   return mask;
 }

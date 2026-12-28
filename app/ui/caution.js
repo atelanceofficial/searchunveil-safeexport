@@ -1,5 +1,5 @@
 // The last questions before anything leaves the page: which rows, what is still open, and what no list can find.
-import { detect } from '../engine/detect.js';
+import { detect, detectHeadings } from '../engine/detect.js';
 import { contextOfRows } from '../engine/table.js';
 import { readingText, textColumns } from './advice.js';
 import { h, toggle, uid } from './dom.js';
@@ -112,16 +112,20 @@ export function askPart(anchor, { mask, leave }) {
   });
 }
 
-/** Counts the open cells among a few rows that begin with their headings. What was left open on purpose does not count. */
-export function openAmong(all, allowed, given) {
+/**
+ * Counts the open cells among a few rows that begin with their headings. What was left open on purpose does not count:
+ * `allowed` holds the categories for each column. `given` and `people` are known beforehand, as for `openTable`.
+ */
+export function openAmong(all, allowed, { given, people }) {
   const context = contextOfRows(all, given);
   let count = 0;
   let flags = 0;
-  for (const row of all.slice(1))
-    row.forEach((value, column) => {
-      const own = detect(value, context.get(column) ?? 0) & ~allowed;
-      if (own) count++;
-      flags |= own;
-    });
+  const add = (found, column) => {
+    const own = found & ~allowed[column];
+    if (own) count++;
+    flags |= own;
+  };
+  detectHeadings(all[0], people).forEach((heading, column) => add(heading.flags, column));
+  for (const row of all.slice(1)) row.forEach((value, column) => add(detect(value, context.get(column) ?? 0), column));
   return { count, flags };
 }

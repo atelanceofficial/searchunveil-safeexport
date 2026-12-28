@@ -1,4 +1,5 @@
 // Finds personal and secret data. Every match is a possibility, never a verdict: the interface says so too.
+import { namesInHeadings } from './headnames.js';
 import { FREELY, IN_SENTENCES, STRICTLY, areNames, isSumLabel, namesIn, namesSomebody, sumTail } from './people.js';
 import { plain } from './text.js';
 import { readDate } from './values.js';
@@ -205,6 +206,10 @@ function placesOf(pattern, text, accept) {
   return found;
 }
 
+/** A bracket around a whole number, "(0532 111 22 33)", belongs to the text, the one around its first digits does not. */
+const phonesIn = (text) =>
+  placesOf(PHONE_FIND, text).map(({ start, end }) => ({ start: start + Number(text[start] === '(' && !text.slice(start, end).includes(')')), end }));
+
 /** Looks at the letters before each "@", so that a long text without one costs nothing. */
 function emailsIn(text) {
   const found = [];
@@ -390,7 +395,7 @@ export function verified(value, flags) {
 }
 
 /** In the order of the text; of two that overlap, the one that begins first stays. */
-function apart(found) {
+export function apart(found) {
   const out = [];
   for (const span of found.sort((a, b) => a.start - b.start || b.end - a.end))
     if (!out.length || span.start >= out.at(-1).end) out.push(span);
@@ -410,7 +415,7 @@ export function spans(value, flags) {
     [CARD, () => cards],
     [EMAIL, () => emailsIn(value)],
     [IDENTITY, () => placesOf(ID_FIND, rest, isIdentity)],
-    [PHONE, () => placesOf(PHONE_FIND, rest)],
+    [PHONE, () => phonesIn(rest)],
     [IP, () => placesOf(IP_FIND, text)],
   ];
   let found = [];
@@ -666,8 +671,11 @@ export function findBirths(labels, sample, context, now = Date.now()) {
   return found;
 }
 
-/** Personal data in a heading: a number or an address that stands for itself, or the full name of somebody. */
+/** Whether a heading is personal data itself: a number or an address that stands for itself, or the full name of somebody. */
 export const detectHeading = (label) => (detect(label, WORKS) & CLEAR) | (areNames([label], true) ? NAME : 0);
+/** Personal data anywhere in the headings of a table: `{ flags, names }` for each, with the places of its names. */
+export const detectHeadings = (labels, people) =>
+  namesInHeadings(labels, people).map((names, column) => ({ flags: (detect(labels[column] ?? '', WORKS) & CLEAR) | (names.length ? NAME : 0), names }));
 
 const EXAMPLE = /(?<!\p{L})(?:örn|örnek|örneğin|ör|example|e\.g|ex)(?!\p{L})/iu;
 /**

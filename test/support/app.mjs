@@ -194,6 +194,13 @@ export async function openApp(browser, { width = 1440, height = 900, theme = 'da
         if ((await own.isVisible()) && (await own.getAttribute('aria-checked')) === 'false') await own.click();
       }
     },
+    /** Picks the format of the copy, also one that is kept in the menu. */
+    async format(name) {
+      const main = page.locator('#export').getByRole('radio', { name, exact: true });
+      if (await main.count()) return main.click();
+      await page.locator('#export .more').click();
+      await page.getByRole('menuitemradio', { name }).click();
+    },
     /** The finished copy as rows of cells; open personal data is let out on purpose. */
     async csv(delimiter = ',') {
       await app.choose('CSV', { ',': 'Virgül', ';': 'Noktalı virgül', '\t': 'Sekme' }[delimiter]);

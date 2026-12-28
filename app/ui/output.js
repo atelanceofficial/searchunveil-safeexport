@@ -33,8 +33,6 @@ const CHOICES = {
   dialect: SQL_DIALECTS.map(({ key }) => key),
 };
 const possible = (change) => Object.fromEntries(Object.entries(change).filter(([name, value]) => !CHOICES[name] || CHOICES[name].includes(value)));
-/** "Mehmet Yılmaz bordro" tells more than its table does. */
-const isTelling = (name) => (detect(name) | detect(name.replace(/[-_.]+/g, ' '))) !== 0;
 /** The table is no longer the one that the answer was about. */
 class Unsettled extends Error {}
 
@@ -61,6 +59,8 @@ export function createOutput(app) {
     return (save.cleanName(base, '').slice(0, 100) || 'veri') + '-nihandar';
   };
   const extension = () => (state.lock ? 'html' : save.formatOf(state.format).extension);
+  /** "Mehmet Yılmaz bordro" tells more than its table does. */
+  const isTelling = (own) => (detect(own) | detect(own.replace(/[-_.]+/g, ' '))) !== 0 || !!session.table?.people?.some((name) => own.includes(name));
   /** `title` stands inside of some formats, so a copy with a name of its own must not carry another one along. */
   const plan = (format = state.format, title = (state.name ?? defaultName()).trim() || 'Veri') => {
     return {
@@ -400,8 +400,12 @@ export function createOutput(app) {
   const download = () => atRest(() => guard(send, { anchor: go, act: 'indir' }));
   const copyAll = () => atRest(() => guard(copyOut, { anchor: copy, act: 'kopyala' }));
   async function copyOut(from) {
+    // A copied text has no file name, so nobody expects to find one in it.
+    const own = save.cleanName(state.name ?? defaultName(), extension());
+    const quiet = isTelling(own) && !shown.has(own);
+    const isTitled = ['html', 'sql'].includes(state.format);
     // A spreadsheet takes tab separated text; everything else is copied as it would be saved.
-    const how = state.format === 'xlsx' ? plan('csv') : plan();
+    const how = state.format === 'xlsx' ? plan('csv') : quiet ? plan(state.format, 'Tablo') : plan();
     if (state.format === 'xlsx') how.options.delimiter = '\t';
     how.options.byteOrderMark = false;
     let copied = null;
@@ -418,7 +422,7 @@ export function createOutput(app) {
       try {
         if (await save.copyText(text())) {
           if (!from.view) taken = copied.table;
-          return void say(`${num(dataRows(copied.out))} satır panoya kopyalandı`);
+          return void say(`${num(dataRows(copied.out))} satır panoya kopyalandı${quiet && isTitled ? '. Kişisel veri olabileceği için dosya adı yazılmadı.' : ''}`);
         }
         app.showText();
         say(save.NO_CLIPBOARD);

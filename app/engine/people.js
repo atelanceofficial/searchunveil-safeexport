@@ -1,4 +1,5 @@
-// Recognises the names of people: in a column whose heading does not say so, and inside running text.
+// Recognises the names of people: in a column whose heading does not say so, and inside running text. Those in headings
+// are found in headnames.js with the same lists.
 // Everything here is a list and a few rules on this device. A name that is an ordinary word as well only counts when
 // something beside it agrees.
 import { plain } from './text.js';
@@ -112,7 +113,7 @@ const NAMESAKE =
   /^(?:mah|mahalle\w*|cad|cd|cadde\w*|sok|sokak|sokag\w*|sk|bulvar\w*|blv|meydan\w*|koyu|pasa|universite\w*|hastane\w*|okul\w*|ilkokul\w*|ortaokul\w*|lise\w*|kolej\w*|anaokul\w*|fakulte\w*|enstitu\w*|vakf\w*|dernek|dernegi|holding|ltd|limited|sti|as|ticaret|tic|sanayi|san|market\w*|eczane\w*|otel\w*|hotel|restoran\w*|restaurant|lokanta\w*|cafe|kafe|pastane\w*|firin\w*|kuafor\w*|giyim|tekstil|insaat|yapi|otomotiv|oto|emlak|sigorta|mobilya|kargo|lojistik|nakliyat|turizm|havaliman\w*|stad\w*|stat|kopru\w*|merkez\w*|cami\w*|turbe\w*|park\w*|sitesi|apartman\w*|apt|plaza|avm|han|kutuphane\w*|muze\w*|belediye\w*|mahkeme\w*|kooperatif\w*|grup|group|kulub\w*|gida|gunu|gecesi|cuma|bayrami|enerji|gazete\w*|ajans\w*|marka\w*|elbise\w*|bluz|tunik|gomlek|pantolon|etek|ceket|kazak|canta|ayakkabi|takim\w*|oetker)$/;
 /** Before a name. "Av" without its dot is hunting, and "MS" is an office program. */
 const TITLE = /^(?:(?:dr|prof|sn|say[ıi]n)\.?|(?:av|doç|uzm|op|dt|ecz)\.|M(?:r|rs|s)\.?)$/u;
-const NOBODY =
+export const NOBODY =
   /^(?:(?:musteri|yetkili|ilgili|veli|uye|misafir|hasta|abone|kullanici|bayi|ogrenci|hissedar|ortak|vatandas|meslektas|baskan|mudur|doktor|avukat|hoca|memur|hemsire|ogretmen|sekreter|sofor|kaptan|sirket|firma|kurum|kurulus|dernek|vakif|okul|belediye|banka|devlet|aile|degerli|sevgili)\w*|bir|bu|kendi|onun|oetker|martens|scholl)$/;
 /** In a bank statement everything is in capitals: "HAVALE MEHMET DAĞTEKİN". */
 const PAYMENT = /^(?:havale\w*|eft|fast|virman|kira|kirasi|odeme\w*|gonderen|alici|maas|maasi|avans|borc|borcu|tahsilat|aidat|burs|harclik)$/;
@@ -120,17 +121,17 @@ const MONTH = /^(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim
 /** What follows a person: "Ayşe Hanım’a", "Ahmet beyin", "Rojbin adına". */
 const POLITE = /^(?:adina|bey|beyi|beye|beyin|beyden|beyle|hanim|hanimi|hanima|hanimin|hanimdan|hanimla|beyefendi|hanimefendi)$/;
 
-const SURE = 1;
-const MAYBE = 2;
-const FAMILY = 4;
-const PLACE = 8;
-const AFTER = 16;
-const BEFORE = 32;
-const FOREIGN = 64;
+export const SURE = 1;
+export const MAYBE = 2;
+export const FAMILY = 4;
+export const PLACE = 8;
+export const AFTER = 16;
+export const BEFORE = 32;
+export const FOREIGN = 64;
 const MONEY = 128;
 const kinds = new Map();
 /** What a word can be. The same words return all the time, so the answers are kept. */
-function kindOf(word) {
+export function kindOf(word) {
   if (!/^\p{L}[^@]*$/u.test(word)) return 0;
   let kind = kinds.get(word);
   if (kind === undefined) {
@@ -150,10 +151,10 @@ function kindOf(word) {
 }
 
 const BREAKS = /[\s,;:/()[\]"“”_]+/;
-const isCapital = (word) => /^\p{Lu}/u.test(word);
+export const isCapital = (word) => /^\p{Lu}/u.test(word);
 
 /** Whether the words from `at` on are the name of a place, a company or a feast. */
-function isNamesake(words, at) {
+export function isNamesake(words, at) {
   const capital = isCapital(words[at]);
   for (let i = at + 1; i < words.length && i <= at + 4; i++) {
     if (capital && !isCapital(words[i])) return false;
@@ -196,6 +197,7 @@ export function namesIn(text, how = FREELY, first = false) {
       let at = i + 1;
       while (at < words.length && kindOf(words[at]) & BEFORE) at++;
       if (!how && /^\p{Lu}\p{L}{2}/u.test(words[at] ?? '') && !NOBODY.test(plain(words[at])) && !isNamesake(words, at)) add(words[at]);
+      i = at - 1;
       continue;
     }
     const after = next && kindOf(next);
@@ -216,10 +218,6 @@ export function namesIn(text, how = FREELY, first = false) {
   return found;
 }
 export const namesSomebody = (text, how) => namesIn(text, how, true).length > 0;
-
-/** Whether the headings speak of people: "Ayşe", "Mehmet", "Zeynep" over a plan of shifts. One such word alone may be a dress. */
-export const headPeople = (labels) => labels.filter((label) => kindOf(label.trim()) & SURE).length > 1;
-export const isGiven = (label) => (kindOf(label.trim()) & (SURE | MAYBE)) > 0;
 
 /**
  * The label of a row with sums. Nobody is called that, whatever the heading of the column promises. A company may be

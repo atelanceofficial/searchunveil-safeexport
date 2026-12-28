@@ -1,6 +1,7 @@
 // Many tables begin with lines of their own: a title, a period, the name of a company. This finds the row of headings.
 import { DELIMITERS, declaredDelimiter } from './csv.js';
 import { columnContext, detect, detectHeading, explains, wordsOf } from './detect.js';
+import { USUAL } from './headnames.js';
 import { utf8 } from './hash.js';
 import { readDate, readNumber, readPeriod } from './values.js';
 
@@ -59,10 +60,6 @@ function kindOf(text) {
   if (own.length < 15 && NOTHING.test(wordsOf(own))) return VALUE;
   return LABEL;
 }
-
-/** Words that stand above columns and hardly ever in them. */
-const USUAL =
-  /\b(?:no|nosu|numara\w*|sira\w*|id|kod\w*|adi?|soyad\w*|isim|ismi|tarih\w*|saat\w*|sure\w*|ay|ayi?|gun|gunu|hafta\w*|yil|yili|donem\w*|baslangic\w*|bitis\w*|vade\w*|tutar\w*|fiyat\w*|ucret\w*|maas\w*|bakiye\w*|borc\w*|alacak\w*|toplam\w*|kalan|kdv|iskonto\w*|indirim\w*|gelir\w*|gider\w*|ciro\w*|maliyet\w*|harcama\w*|miktar\w*|adedi?|adet|sayi|sayisi|oran\w*|yuzde\w*|puan\w*|birim\w*|doviz|kur|aciklama\w*|not|notu|notlar\w*|durum\w*|turu?|tipi?|cinsi?|cinsiyet\w*|yas|yasi|dogum\w*|uyru[kg]\w*|meslek|meslegi|kimlik\w*|pasaport\w*|sehir|sehri|il|ili|ilce\w*|ulke\w*|mahalle\w*|adres\w*|telefon\w*|tel|cep|gsm|e ?posta|mail|vergi\w*|tc|tckn|vkn|iban|hesap\w*|banka\w*|sube\w*|firma\w*|unvan\w*|cari\w*|musteri\w*|kisi|kisiler|sorumlu\w*|yetkili\w*|siparis\w*|fatura\w*|belge\w*|fis|islem\w*|referans\w*|urun\w*|stok\w*|barkod\w*|marka\w*|model\w*|beden|plaka\w*|departman\w*|gorev\w*|kategori\w*|kaynak\w*|kanal\w*|kampanya\w*|tiklama\w*|gosterim\w*|donusum\w*|asama\w*|oncelik\w*|name|date|time|amount|price|cost|revenue|total|quantity|qty|status|type|city|country|region|address|phone|e ?mail|description|notes?|code|number|unit|balance|debit|credit|product|customer|order|invoice|channel|campaign|clicks|impressions)\b/;
 
 /** The days of a month stand above a timesheet as 1, 2, 3 and so on. */
 function kindsOf(row) {

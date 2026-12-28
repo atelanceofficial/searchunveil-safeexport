@@ -125,6 +125,18 @@ export function readConditions(clause, source, { today, skip = [] } = {}) {
   }
 
   const holds = (refs, at) => refs.some((ref) => ref.from <= at && ref.to > at);
+  /**
+   * "=" or "≠" in front of a value. The word "değil" speaks of what stands in front of it, as in "İzmir değil Ankara";
+   * only right behind a heading is it a sign: "şehir değil Ankara".
+   */
+  const signBefore = (from) => {
+    const sign = clause.endingAt(from, 'equal', 'differs');
+    if (!sign || !/^degil/.test(tokens[sign.from].word)) return sign;
+    const heading = clause.columns.some(
+      (ref) => ref.to === sign.from && ref.bits & (NOMINATIVE | POSSESSIVE) && !(ref.bits & PLURAL) && !isRowNoun(clause, ref),
+    );
+    return heading && !bound.has(sign) ? sign : undefined;
+  };
   /** What denies the thing in front of it: "olmayan", "değil", "gelmeyenler", "edilmemiş", "ile ödemeyenler". */
   const denied = (at, isAbout = () => true) => {
     const word = clause.at(at, 'be', 'differs', 'contains', 'greater', 'less');
@@ -138,12 +150,14 @@ export function readConditions(clause, source, { today, skip = [] } = {}) {
    * dışında". Two of them cancel each other out. Overlooked, they would do the opposite of what was asked for.
    */
   function turnedAt(at, { isNot = false, nor, link = clause.at(at, 'be'), isAbout, own } = {}) {
-    const no = denied(at, isAbout);
+    const said = (link?.to ?? at) <= clause.to ? pastNoun(link?.to ?? at, own) : at;
+    // "İptal olanları değil", "Ankara siparişlerini değil"
+    const no = denied(at, isAbout) ?? (/^degil/.test(tokens[said]?.word ?? '') ? clause.at(said, 'differs') : undefined);
     const end = (no ?? link)?.to ?? at;
     const except = clause.at(end, 'except') ?? clause.at(pastNoun(end, own), 'except');
     // "Ne telefonu ne e-postası olmayanlar" says the same as "olanlar".
     const inner = nor ? true : isNot !== !!no;
-    return { words: [no ?? link, except].filter(Boolean), inner, excepted: !!except, denied: inner !== !!except };
+    return { words: [link, no, except].filter(Boolean), inner, excepted: !!except, denied: inner !== !!except };
   }
   /** The word "ne" of "ne … ne de …" in front of the thing at `from`. */
   const norBefore = (from) => {
@@ -259,7 +273,7 @@ export function readConditions(clause, source, { today, skip = [] } = {}) {
         }
         continue;
       }
-      const equal = clause.endingAt(amount.from, 'equal', 'differs');
+      const equal = signBefore(amount.from);
       const where = pick(amount, isNumber, { exact: true });
       if (!where || where.ref.to > (equal?.from ?? amount.from) || (!equal && where.ref.to !== amount.from)) continue;
       const value = valueFor(amount, where.id);
@@ -663,8 +677,8 @@ export function readConditions(clause, source, { today, skip = [] } = {}) {
           : ref.others.find((other) => group.columns.includes(other))
         : group.columns[0];
       const where = { id, ref, others: ref ? [] : group.columns.slice(1), assumed: !ref };
-      const texts = [...new Set(group.refs.map(({ value }) => value))];
-      const equal = clause.endingAt(group.from, 'equal', 'differs');
+      const texts = [...new Set(group.refs.flatMap(({ value, same = [] }) => [value, ...same]))];
+      const equal = signBefore(group.from);
       // "satış departmanında olmayanlar": the name stands between the value and what is said about it.
       const name = ref?.from === group.to ? ref : null;
       const end = (name ?? group).to;
@@ -717,11 +731,13 @@ export function readConditions(clause, source, { today, skip = [] } = {}) {
       if (clause.at(ref.to, 'unwanted') && !(ref.bits & (HAVING | LACKING))) continue;
       // "satış departmanında olmayanlar" is about "satış", not about an empty cell.
       if (clause.values.some((value) => !value.partial && value.to === ref.from && value.columns.includes(ref.column))) continue;
-      const word = clause.at(ref.to, 'absent', 'present', 'be');
+      const having = havingAt(ref.to);
+      const word = clause.at(ref.to, 'absent', 'present', 'be') ?? having;
       const nor = norBefore(ref.from);
       const lacking = !!(ref.bits & LACKING && !(ref.bits & GENITIVE));
       const isNot = lacking || word?.key === 'absent';
-      const { words, excepted, ...turn } = turnedAt(word && word.key !== 'be' ? word.to : ref.to, { nor, isNot });
+      const at = having ? having.at : word && word.key !== 'be' ? word.to : ref.to;
+      const { words, excepted, ...turn } = turnedAt(at, { nor, isNot, ...(having ? { link: having.link } : {}) });
       const state = ref.bits & (HAVING | LACKING) && stateOf(ref);
       if (state) {
         // "onaylılar", "onaysızlar" beside cells such as "Onaylandı"
@@ -735,6 +751,15 @@ export function readConditions(clause, source, { today, skip = [] } = {}) {
       const filter = { column: ref.column, op: turn.denied ? 'empty' : 'filled' };
       add({ id: ref.column, ref, others: ref.others }, [filter], ref, [nor, word, ...words], { excepted });
     }
+  }
+
+  /** "Telefonu bulunanlar" and "telefonu kayıtlı olmayanlar" are asked for the way "olanlar" and "olmayanlar" are. */
+  function havingAt(from) {
+    const found = clause.at(from, 'contains');
+    if (found && /^bulun/.test(tokens[from].word)) return { from, to: found.to, at: from, link: found };
+    const isWord = from < clause.to && /^(?:kayitli|yazili|mevcut|belli|tanimli)$/.test(tokens[from].word) && !holds(clause.values, from);
+    const link = isWord ? clause.at(from + 1, 'be') : undefined;
+    return link && { from, to: link.to, at: from + 1, link };
   }
 
   /** "Son Kullanma Tarihi" already ends the way "tarihi olmayanlar" needs it. */
@@ -887,6 +912,15 @@ function unite(conditions) {
     ];
     same.used.push(...condition.used);
     same.bare &&= condition.bare;
+  }
+  // "İzmir değil Ankara": what is in Ankara is not in İzmir anyway.
+  for (const no of out.filter(({ filters: [{ op }], excepted }) => op === 'out' && !excepted)) {
+    const yes = out.find(({ column, filters: [{ op }], excepted }) => column === no.column && op === 'in' && !excepted);
+    const left = yes && valuesOf(yes.filters[0]).filter((value) => !valuesOf(no.filters[0]).includes(value));
+    if (!left?.length) continue;
+    yes.filters = [{ column: yes.column, op: 'in', values: left }];
+    yes.used.push(...no.used);
+    out.splice(out.indexOf(no), 1);
   }
   return out;
 }

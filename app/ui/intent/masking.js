@@ -12,9 +12,9 @@ import {
   unmaskColumns,
   withKey,
 } from './edits.js';
-import { asksForCodes, columnGroups, idsOf, isPlace, nameFor, offer, ownersIn, tailsOf } from './suggest.js';
+import { asksForCodes, columnGroups, covers, idsOf, isPlace, nameFor, offer, ownersIn, tailsOf } from './suggest.js';
 import { categoryList, categoryNames, categoryWith, columnsWith, listOf, maskTitle } from './titles.js';
-import { LACKING, LINK, ORDER, PARTICIPLE, VERBAL_NOUN, saysNo } from './turkish.js';
+import { LACKING, LINK, ORDER, PARTICIPLE, PLURAL, VERBAL_NOUN, saysNo } from './turkish.js';
 
 const detectorOf = (mark) => DETECTORS.find(({ key }) => key === mark.key.slice(9));
 /** Categories with open or masked cells in this table. */
@@ -25,9 +25,9 @@ export const presentFlags = ({ categories = {} }) =>
   );
 const single = (flags) => flags && !(flags & (flags - 1));
 
-/** Columns that hold nothing but the given categories. */
+/** Columns that are there for the given categories and hold nothing else. */
 export const dedicatedColumns = (table, flags) =>
-  table.columns.filter((column) => single(column.flags) && column.flags & flags).map(({ id }) => id);
+  table.columns.filter((column) => single(column.flags) && column.kinds & flags).map(({ id }) => id);
 
 const MODE_NOTES = { alias: 'Bu tabloda aynı değer hep aynı kodu alır.' };
 
@@ -67,17 +67,24 @@ function wishOf(clause) {
   const wishes = [];
   const starts = [...new Set(verbs.map(({ from }) => from))].sort((a, b) => a - b);
   let last = -1;
+  /** "Müşterileri maskele ama tutar kalsın": the second verb has an object of its own and wants nothing done to it. */
+  let spares = false;
   for (const from of starts) {
     const own = verbs.filter((verb) => verb.from === from);
     // "Kaldır telefonun maskesini"
     const to = from === starts.at(-1) ? clause.to : from;
     const taken = marks.filter((mark) => mark.from > last && mark.from < to && mark.from !== from && !isVerb(mark) && SAYS[mark.key]);
+    const object = [...clause.columns, ...clause.categories].some((ref) => ref.from > last && ref.to <= from);
     last = from;
     const wish = read(own, taken.sort((a, b) => b.to - a.to));
+    const unwanted = own.find(({ key }) => key === 'unwanted');
     if (wish) wishes.push(wish);
+    else if (object && own.some(({ key }) => key === 'stay')) spares = true;
     // "Telefon maskelensin istemiyorum"
-    else if (wishes.length && /^iste/.test(clause.tokens[from].word) && own.some(({ key }) => key === 'unwanted'))
+    else if (wishes.length && unwanted && /^iste/.test(clause.tokens[from].word)) {
       wishes.at(-1).sign *= -1;
+      wishes.at(-1).used.push(unwanted);
+    }
   }
   if (!starts.length) {
     const said = marks.filter(({ key, bits }) => SAYS[key] && !(bits & PARTICIPLE)).at(-1);
@@ -86,7 +93,7 @@ function wishOf(clause) {
   if (!wishes.length) return null;
   const { sign } = wishes[0];
   return {
-    hides: wishes.every((wish) => wish.sign === sign) ? sign > 0 : null,
+    hides: wishes.every((wish) => wish.sign === sign) && !(spares && sign > 0) ? sign > 0 : null,
     lifts: sign < 0 && wishes.some(({ lifts }) => lifts),
     shows: wishes.every(({ shows }) => shows),
     used: wishes.flatMap(({ used }) => used.filter(Boolean)),
@@ -221,6 +228,8 @@ export function readMasking(clause, context) {
   const { mark: modeMark, edges, ...way } = modeOf(clause);
   let { mode } = way;
   let wish = wishOf(clause);
+  // "Telefonu olanlar kalsın" is about rows. A mask can neither stay nor go for some of them alone.
+  const aboutRows = clause.categories.some((mark) => clause.conditions.some(({ used, unseen }) => !unseen && covers(used, mark)));
   if (mode && wish?.hides === false) {
     // "Tamamen açık kalsın" hides nothing, "yarısı açık kalsın" does, "kısmen maskeleme" says neither.
     if (mode === 'full') mode = null;
@@ -256,11 +265,12 @@ export function readMasking(clause, context) {
   const isMasked = ({ flags, columns }) => !!(flags & options.personal) || columns.some((id) => options.masks.has(id));
   // Taking masks off: "maskeleri kaldır", "telefon maskesini kaldır", "maskesiz".
   if (wish?.lifts) {
+    if (aboutRows) return out;
     const used = [...wish.used, ...clause.all('all', 'column', 'make')];
     const wanted = all.filter(({ everything }) => !everything);
     for (const [i, subject] of wanted.entries()) pushUnmask(subject, used, 0.96 - i * 0.08);
     if (!wanted.length)
-      push({ id: 'unmask:all', title: 'Bütün maskeleri kaldır', icon: 'show', patch: unmaskAll, base: 0.93, used });
+      push({ id: 'unmask:all', title: 'Bütün maskeleri kaldır', icon: 'show', patch: unmaskAll, base: 0.93, whole: true, used });
     return out;
   }
 
@@ -268,10 +278,12 @@ export function readMasking(clause, context) {
   const stays =
     !wish &&
     !mode &&
+    !aboutRows &&
     clause.categories.length > 0 &&
     !clause.get('only', 'remove', 'hide', 'filled', 'blank', 'repeats', 'unique') &&
     clause.get('stay');
   if ((wish?.hides === false && !wish.shows) || (stays && !stays.partial)) {
+    if (aboutRows) return out;
     const used = [...(wish?.used ?? []), stays, ...clause.all('all', 'column', 'stay', 'make')];
     // "Yalnızca telefon açık kalsın" also says that nothing else may stay so.
     const only = clause.get('only');
@@ -290,6 +302,8 @@ export function readMasking(clause, context) {
         detail,
         icon: 'show',
         base: (subject.everything ? 0.8 : 0.96) * subject.sure - i * 0.03,
+        // Whatever is not understood here could mean "only some of them".
+        whole: true,
         used: [...used, ...subject.used],
         patch: (state) => {
           const next = subject.flags
@@ -378,6 +392,7 @@ export function readMasking(clause, context) {
       title: `${name('gen')} maskesini kaldır`,
       icon: 'show',
       base,
+      whole: true,
       used: [...used, ...subject.used],
       patch: (state) =>
         unmaskColumns(subject.columns)(
@@ -389,50 +404,81 @@ export function readMasking(clause, context) {
   /** "Telefon hariç hepsini maskele", "yalnızca telefon açık kalsın" */
   function maskRest(only) {
     const before = (ref) => (only ? true : ref.to <= except.from);
-    const flagsOf = (marks) => marks.reduce((flags, mark) => flags | (detectorOf(mark)?.flag ?? 0), 0);
-    const spared = flagsOf(clause.categories.filter(before));
-    const columns = spared ? [] : clause.columns.filter(before).map(({ column }) => column);
-    const own = columns.map((id) => table.byId.get(id).flags).filter(single);
-    const rest = own.reduce(
-      (flags, flag) => flags & ~flag,
-      (flagsOf(clause.categories.filter((mark) => !before(mark))) || presentFlags(context)) & ~spared,
-    );
-    if (!rest || (!spared && !columns.length)) return false;
-    const names = columns.map((id) => nameFor(clause, id));
-    const outside = spared ? listOf(categoryNames(spared)) : columnsWith(names, 'nom');
-    push({
-      id: `mask:rest:${spared || columns}:${mode ?? 'default'}`,
-      title: maskTitle((form) => `${outside} dışındaki kişisel verile${form === 'dat' ? 're' : 'ri'}`, mode),
-      detail: `Türler: ${categoryList(rest)}`,
-      icon: 'hide',
-      base: 0.96,
-      patch: chain([maskCategories(rest, mode, dedicatedColumns(table, rest)), allowColumns(columns)]),
-      used: [
-        ...(wish?.used ?? []),
-        verb,
-        hide,
-        except,
-        modeMark,
-        ...clause.categories,
-        ...clause.columns,
-        ...clause.all(
-          'all',
-          'none',
-          'sensitive',
-          'others',
-          'column',
-          'cell',
-          'make',
-          'give',
-          'show',
-          'only',
-          'open',
-          'allow',
-          'stay',
-        ),
-      ],
-    });
-    return true;
+    const flagOf = (mark) => detectorOf(mark)?.flag ?? 0;
+    const flagsOf = (marks) => marks.reduce((flags, mark) => flags | flagOf(mark), 0);
+    const touches = (a, b) => a.from < b.to && b.from < a.to;
+    const refs = clause.columns.filter(before);
+    const kinds = clause.categories.filter(before);
+    // "Müşteri adı hariç" spares that column and no other: the names in "Yetkili" are masked all the same.
+    const isColumn = (mark) =>
+      refs.some(
+        (ref) =>
+          ref.quality >= 0.9 &&
+          !(ref.bits & PLURAL) &&
+          touches(ref, mark) &&
+          table.columns.some(({ id, flags }) => id !== ref.column && flags & flagOf(mark)),
+      );
+    const apart = kinds.filter((mark) => !isColumn(mark));
+    const asKept = keepOut(flagsOf(apart), refs.filter((ref) => !apart.some((mark) => touches(ref, mark))), 0.96);
+    if (apart.length === kinds.length) return asKept;
+    return keepOut(flagsOf(kinds), refs.filter((ref) => !kinds.some((mark) => touches(ref, mark))), 0.86) || asKept;
+
+    /** Masks everything but the categories `spared` and the columns of `named`. */
+    function keepOut(spared, named, base) {
+      const columns = named.map(({ column }) => column);
+      const wanted = (flagsOf(clause.categories.filter((mark) => !before(mark))) || presentFlags(context)) & ~spared;
+      // A rule covers a category wherever it stands. What is in these columns as well is masked column by column.
+      const own = wanted & columns.reduce((flags, id) => flags | table.byId.get(id).flags, 0);
+      const twins = table.columns.filter(({ id, flags }) => flags & own && !columns.includes(id));
+      const masked = twins.filter(({ kinds }) => kinds & own).map(({ id }) => id);
+      const mixed = twins.filter(({ id }) => !masked.includes(id));
+      const left = own & mixed.reduce((flags, column) => flags | column.flags, 0);
+      const rest = wanted & ~own;
+      if ((!rest && !masked.length) || (!spared && !columns.length)) return false;
+      const names = columns.map((id) => nameFor(clause, id));
+      const outside = listOf([...categoryNames(spared), ...(names.length ? [columnsWith(names, 'nom')] : [])]);
+      push({
+        id: `mask:rest:${[spared || '', columns.join()].filter(Boolean).join('/')}:${mode ?? 'default'}`,
+        title: maskTitle((form) => `${outside} dışındaki kişisel verile${form === 'dat' ? 're' : 'ri'}`, mode),
+        detail: `Türler: ${categoryList(rest | (masked.length ? own : 0))}`,
+        ...(left
+          ? { caution: `${columnsWith(mixed.map(({ name }) => name), 'loc')}ki ${categoryList(left)} açık kalabilir.` }
+          : {}),
+        icon: 'hide',
+        base,
+        whole: true,
+        patch: chain([
+          ...(rest ? [maskCategories(rest, mode, dedicatedColumns(table, rest))] : []),
+          ...(masked.length ? [maskColumns(masked, mode)] : []),
+          allowColumns(columns),
+        ]),
+        used: [
+          ...(wish?.used ?? []),
+          verb,
+          hide,
+          except,
+          modeMark,
+          ...clause.categories,
+          ...clause.columns,
+          ...clause.all(
+            'all',
+            'none',
+            'sensitive',
+            'others',
+            'column',
+            'cell',
+            'make',
+            'give',
+            'show',
+            'only',
+            'open',
+            'allow',
+            'stay',
+          ),
+        ],
+      });
+      return true;
+    }
   }
 
   /** "… gerisi yıldız" */

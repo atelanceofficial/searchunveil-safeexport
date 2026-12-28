@@ -13,6 +13,7 @@ const BUCKETS = {
 };
 /** The last word of "en çok satış yapılan ay" */
 const SPANS = { gun: 'daily', gunu: 'daily', ay: 'monthly', ayi: 'monthly', yil: 'yearly', yili: 'yearly', sene: 'yearly' };
+const PIECES = /^(?:adet|aded|miktar|satilan|quantity|qty)/;
 const MEASURED = { sum: 'toplamını', avg: 'ortalamasını', median: 'ortancasını' };
 
 export function readAnswers(clause, context, source, today) {
@@ -110,6 +111,8 @@ export function readAnswers(clause, context, source, today) {
   // "Kaç sütun var" is not about the rows.
   if (howMany && !clause.columns.length && clause.at(howMany.to, 'column')) return out;
   if (clause.conditions.counts && howOften()) return out;
+  // "Müdürlerin maaşını gizle" asks for no number.
+  if (!asking && clause.each('remove', 'hide', 'clean', 'mask', 'anonymize', 'rename').some((mark) => mark.bits & ORDER && !mark.partial)) return out;
   if (!asking) return clause.conditions.length ? measured() : bareColumn();
   if (clause.get('atTop', 'atBottom') && !clause.get('atTop', 'atBottom').partial && !howMany) return out;
   if (at('sort', 'remove', 'hide', 'mask', 'rename') && !howMany && !which) return out;
@@ -243,8 +246,11 @@ export function readAnswers(clause, context, source, today) {
     // "en çok satan şehir" counts rows when nothing can be added up.
     const person = others.length ? null : findPerson(clause, NAME);
     if (person) said.push(person);
-    const group = by ?? others[0] ?? person?.column ?? (which ? (dates[0] ?? (numeric.length ? whoOrWhat() : undefined)) : undefined);
-    // "En çok harcayan müşteri" adds up money, "en çok satan ürün" may as well count the rows.
+    // The thing that is asked for comes last, unless the question names it: "en çok sipariş veren müşteri".
+    const sure = free.filter(({ refs: [ref] }) => ref.quality >= 0.9 && others.includes(ref.column)).map(({ refs: [ref] }) => ref);
+    const asked = which && sure.find((ref) => ref.from >= which.to);
+    const group = by ?? asked?.column ?? sure.at(-1)?.column ?? others[0] ?? person?.column ?? (which ? (dates[0] ?? (numeric.length ? whoOrWhat() : undefined)) : undefined);
+    // "En çok harcayan müşteri" adds up money, "en çok satan ürün" pieces; without a column for them it counts rows.
     const earned = spending && !/^sat/.test(clause.tokens[spending.from].word) ? moneyFirst().filter(isMoney)[0]?.id : undefined;
     const [column = earned] = numeric;
     if (column !== undefined && group !== undefined && group !== column)
@@ -255,9 +261,18 @@ export function readAnswers(clause, context, source, today) {
         most ? undefined : 'En küçüğü en üstte.',
       );
     else if (column !== undefined) push({ op: most ? 'max' : 'min', column }, 0.86, said);
-    else if (group !== undefined && most) {
+    else if (group !== undefined) {
       const measured = moneyFirst().filter(({ id }) => adds(id));
-      push({ op: 'top', column: group, limit: limit?.value }, 0.88, said);
+      const [sold] = spending ? measured.filter(({ words, head }) => PIECES.test(words[head - 1])) : [];
+      if (sold)
+        push(
+          { op: 'sum', column: sold.id, by: group, ranked: most ? undefined : 'min', limit: limit?.value },
+          0.92,
+          said,
+          most ? undefined : 'En küçüğü en üstte.',
+        );
+      if (!most) return out;
+      push({ op: 'top', column: group, limit: limit?.value }, sold ? 0.75 : 0.88, said);
       for (const [i, { id }] of measured.slice(0, 2).entries())
         push({ op: amountOf(id), column: id, by: group, limit: limit?.value }, 0.7 - i * 0.05, said);
     }

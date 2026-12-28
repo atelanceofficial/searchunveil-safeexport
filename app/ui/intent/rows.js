@@ -3,10 +3,10 @@ import { NAME } from '../../engine/detect.js';
 import { coverage } from './clause.js';
 import { elsewhere, leaveOut } from './conditions.js';
 import { addFilters, chain, dropFilters, isValid, removeRows, setOptions } from './edits.js';
-import { findPerson, isRowNoun } from './names.js';
-import { asksAboutRepeats, columnGroups, idsOf, nameFor, offer, tailsOf, typeFor } from './suggest.js';
+import { findPerson, isCellNoun, isRowNoun } from './names.js';
+import { asksAboutRepeats, columnGroups, covers, idsOf, nameFor, offer, tailsOf, typeFor } from './suggest.js';
 import { capitalize, columnsWith, describe, describePresent, joinAttributes, joinNotes, listOf, nameOf, quote } from './titles.js';
-import { NEGATIVE, ORDER, PARTICIPLE, PLURAL, RELATIVE, formatNumber, uncapitalize } from './turkish.js';
+import { ACCUSATIVE, NEGATIVE, ORDER, PARTICIPLE, PLURAL, RELATIVE, formatNumber, uncapitalize } from './turkish.js';
 
 const MOST_ROWS = 200000;
 
@@ -359,6 +359,9 @@ export function readRows(clause, context) {
         : (order('hide', 'clean') ??
           clause.each('show', 'stay').find((mark) => mark.bits & NEGATIVE && !(mark.bits & PARTICIPLE)));
     const no = others ? null : leaving;
+    // "İzmirdekilerin telefonu kalsın" wants nothing to go.
+    const verb = no ?? clause.get('stay');
+    if (hidesCells() || (verb && namesCells(verb)) || (no && sparesSome())) return;
     const either = !!conditions.parts;
     const words = [
       ...clause.all(
@@ -458,6 +461,32 @@ export function readRows(clause, context) {
       if (no) removeMatching([version], used, no, notes, step);
       else keepMatching(version, used, notes, either ? step + 0.35 : step, certain, either && 'Koşulların hepsi birden aranır.');
     }
+  }
+
+  /** "Müdürler hariç maaşları maskele": this is about cells, and no row may go in their place. */
+  function hidesCells() {
+    return clause
+      .each('mask', 'anonymize', 'alias', 'partial', 'full')
+      .some((mark) => mark.bits & ORDER && !mark.partial && !mark.guessed && !isValue(mark));
+  }
+  /** "İzmir telefonlarını sil", "müdürler hariç maaşları gizle": cells of some rows, not the rows. */
+  function namesCells(verb) {
+    const bound = conditions.flatMap(({ used }) => used);
+    const asked = conditions.map(({ column }) => column);
+    return [...clause.columns, ...clause.categories].some(
+      (ref) =>
+        (ref.bits & ACCUSATIVE || ref.to === verb.from) &&
+        !asked.includes(ref.column) &&
+        !covers(bound, ref) &&
+        isCellNoun(clause, ref),
+    );
+  }
+  /** "Ankara siparişlerini sil ama ödenmeyenler kalsın": one condition out of both wishes would turn one around. */
+  function sparesSome() {
+    return (
+      conditions.length > 1 &&
+      clause.all('stay', 'show').some((mark) => !mark.partial && !mark.guessed && !(mark.bits & PARTICIPLE) && !isValue(mark))
+    );
   }
 
   function keepMatching(version, used, notes, step, certain, caution) {

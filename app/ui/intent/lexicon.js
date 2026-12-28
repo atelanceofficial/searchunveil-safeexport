@@ -509,6 +509,10 @@ const NEUTRAL_STEMS =
   'yaz kullan kal gel cik gir gonder tablo dosya liste';
 const NEUTRAL = new RegExp(`^(?:${NEUTRAL_STEMS.replaceAll(' ', '|')})`);
 
+/** What follows a heading and belongs to it: "müşteri adı", "ödeme yöntemi", "tc numarası". */
+export const TAILS =
+  /^(?:ad|isim|ism|numara|no|yontem|sekl|sekil|tur|tip|bilgi|durum|kism|alan|deger|veri|miktar|sayi|aded|adet|gider|harcama|liste|kayd)/;
+
 /** "lüt" on its way to "lütfen" */
 export const startsFiller = (word) => [...NOISE].some((filler) => filler.length > 2 && filler.startsWith(word));
 

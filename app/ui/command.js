@@ -53,6 +53,7 @@ function contextOf(app) {
       type: measured(outputType(table, column)),
       hidden: !table.options.columns.includes(column),
       flags: flags.get(column) ?? 0,
+      about: (table.context?.get(column) ?? 0) & ALL,
       values: valuesOf(table, column, tops.get(column) ?? []),
     })),
     options: table.options,

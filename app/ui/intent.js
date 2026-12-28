@@ -2,7 +2,7 @@
 import { DETECTORS } from '../engine/detect.js';
 import { readActions } from './intent/actions.js';
 import { readAnswers } from './intent/answers.js';
-import { cut, readText } from './intent/clause.js';
+import { coverage, cut, readText } from './intent/clause.js';
 import { readConditions } from './intent/conditions.js';
 import { chain, keepsFilters, maskCategories } from './intent/edits.js';
 import { proposeExamples } from './intent/examples.js';
@@ -16,7 +16,7 @@ import { readShape } from './intent/shape.js';
 import { covers } from './intent/suggest.js';
 import { categoryList, joinTitles } from './intent/titles.js';
 import { tokenize } from './intent/tokens.js';
-import { LINK, NEGATIVE, NOMINATIVE, ORDER, PLURAL, VERBAL_NOUN } from './intent/turkish.js';
+import { LINK, NEGATIVE, NOMINATIVE, ORDER, PARTICIPLE, PLURAL, VERBAL_NOUN, saysNo } from './intent/turkish.js';
 
 const MOST = 8;
 const LEAST = 0.3;
@@ -174,6 +174,22 @@ function joints(text) {
 const isContent = ({ tokens, values }, mark) =>
   !mark.stem && (/[iu]yor$/.test(tokens[mark.to - 1].word) || covers(values.filter(({ partial }) => !partial), mark));
 
+const wishes = (text, from, to, ...keys) =>
+  text.marks.filter(
+    (mark) => mark.from >= from && mark.to <= to && keys.includes(mark.key) && !mark.partial && !mark.guessed && !isContent(text, mark),
+  );
+/** "Ödenmeyenler kalsın", without "yalnızca" or "gerisi": the wish that some rows stay. */
+function sparing(text, from, to) {
+  if (wishes(text, from, to, 'only', 'others', 'except', 'filter').length) return null;
+  const [wish] = wishes(text, from, to, 'stay', 'show').filter(({ bits }) => !saysNo(bits) && !(bits & PARTICIPLE));
+  return wish ?? null;
+}
+const BUT = /^(?:ama|fakat|ancak)$/;
+/** "Ankara kalsın" asks for no other rows to be there; "tutar kalsın" asks for nothing at all. */
+const isFilter = (part) => part.id.startsWith('filter:');
+const takesRows = ({ id }) => /^(?:drop|blank:drop|repeats:(?!keep)|remove)/.test(id);
+const hidesCells = ({ id }) => /^(?:mask|hide|mode)/.test(id);
+
 /** Where orders are given: "sil", "sırala", "olmasın". */
 const ordersIn = (text, from, to) =>
   text.marks.filter(
@@ -198,9 +214,14 @@ function readSeveral(text, context, source, today) {
     const key = `${from}/${to}`;
     if (!memo.has(key)) {
       const inner = cuts.filter(({ end, start }) => start > from && end < to);
-      if (inner.some(({ end, start }) => ordersIn(text, from, end).length && ordersIn(text, start, to).length)) {
-        memo.set(key, null);
-        return null;
+      const pair = inner.map(({ end, start }) => spared(from, end, start, to) ?? spared(start, to, from, end)).find(Boolean);
+      if (pair || inner.some(({ end, start }) => ordersIn(text, from, end).length && ordersIn(text, start, to).length)) {
+        memo.set(key, pair ?? null);
+        return memo.get(key);
+      }
+      if (staysAsIs(from, to)) {
+        memo.set(key, { id: 'as-is', kind: 'change', score: 0.95, patch: (options) => options });
+        return memo.get(key);
       }
       const [first] = readOne(text, from, to, context, source, today, { rivals: false }).filter(
         ({ kind, score }) => kind !== 'answer' && score >= 0.62,
@@ -210,6 +231,44 @@ function readSeveral(text, context, source, today) {
     return memo.get(key);
   };
   const { length } = text.tokens;
+  /**
+   * "Ankara siparişlerini sil ama ödenmeyenler kalsın": what stays is an exception to what leaves, no order to keep
+   * nothing else. It is read as "ödenmeyenler hariç Ankara siparişlerini sil", where one condition says what stays.
+   */
+  function spared(from, to, takesFrom, takesTo) {
+    const wish = sparing(text, from, to);
+    if (!wish || !wishes(text, takesFrom, takesTo, 'remove', 'unwanted', 'hide', 'clean').length) return null;
+    if (readConditions(cut(text, from, to), source, { today }).length !== 1 || !takesRows(bestOf(takesFrom, takesTo) ?? { id: '' })) return null;
+    const own = text.tokens.filter((_, at) => at >= from && at < to && !(at >= wish.from && at < wish.to));
+    const tokens = [...own, ...tokenize('hariç'), ...text.tokens.slice(takesFrom, takesTo)];
+    const part = readText(tokens, false, text.table, today);
+    if (readConditions(cut(part, 0, tokens.length), source, { today }).parts) return null;
+    const [first] = readOne(part, 0, tokens.length, context, source, today, { rivals: false });
+    return first?.id.startsWith('drop:') && first.score >= 0.75 ? first : null;
+  }
+  /** "Tutar kalsın" beside another order: nothing happens to that column. */
+  function staysAsIs(from, to) {
+    const wish = sparing(text, from, to);
+    if (wish?.key !== 'stay' || (from === 0 && to === length)) return false;
+    const { columns, categories, values, amounts, times, table } = cut(text, from, to);
+    const named = columns.filter(({ quality }) => quality >= 0.7);
+    return (
+      named.length > 0 &&
+      !categories.length &&
+      !values.length &&
+      !amounts.length &&
+      !times.length &&
+      named.every(({ column }) => !table.byId.get(column).flags) &&
+      coverage(cut(text, from, to), [...columns, wish]) > 0.99
+    );
+  }
+  /** Whether "… kalsın" would undo what another part of the sentence says, or take away what was only to be spared. */
+  const clashes = (part, others, joint) => {
+    if (!isFilter(part) || !sparing(text, part.from, part.to)) return false;
+    const but = BUT.test(text.tokens[joint.end]?.word ?? '');
+    const isKept = but || sparing(text, part.from, part.to).key === 'stay';
+    return others.some((other) => (takesRows(other) && isKept) || (but && hidesCells(other)));
+  };
   /** "Şehri İzmir ve durumu iptal olanları sil": rows named in front of a later order are not a wish to keep only them. */
   const belongsToNext = (from, to) => {
     if (ordersIn(text, from, to).length) return false;
@@ -220,7 +279,8 @@ function readSeveral(text, context, source, today) {
   const borrowed = (from, to) => {
     if (to === length || ordersIn(text, from, to).length) return null;
     const verb = ordersIn(text, to, length)[0];
-    if (!verb) return null;
+    // "İsim ve telefon hariç hepsini maskele" spares them both.
+    if (!verb || wishes(text, to, verb.from, 'except').length) return null;
     const tail = text.tokens.slice(verb.from, verb.to);
     const tokens = [...text.tokens.slice(from, to), ...tail];
     const part = readText(tokens, false, text.table, today);
@@ -247,10 +307,13 @@ function readSeveral(text, context, source, today) {
     const plan = plans.get(s);
     if (!plan) continue;
     for (let e = s; e < ends.length; e++) {
-      if (s === 0 && e === ends.length - 1) continue;
+      const isAll = s === 0 && e === ends.length - 1;
       if (ends[e] <= starts[s].at) continue;
-      const part = bestOf(starts[s].at, ends[e]);
-      if (!part) continue;
+      const found = bestOf(starts[s].at, ends[e]);
+      if (!found || (isAll && !found.id.startsWith('drop:'))) continue;
+      const part = { ...found, from: starts[s].at, to: ends[e] };
+      const joint = s > 0 ? cuts[s - 1] : null;
+      if (joint && (clashes(part, plan.parts, joint) || plan.parts.some((other) => clashes(other, [part], joint)))) continue;
       const next = { parts: [...plan.parts, part], sum: plan.sum + part.score };
       const isLast = e === ends.length - 1;
       const known = isLast ? best : plans.get(e + 1);
@@ -265,7 +328,7 @@ function readSeveral(text, context, source, today) {
 }
 
 function compose(parts, text) {
-  parts = parts.filter(({ id }, i) => parts.findIndex((other) => other.id === id) === i);
+  parts = parts.filter(({ id }, i) => id !== 'as-is' && parts.findIndex((other) => other.id === id) === i);
   const changes = parts.filter(({ kind }) => kind === 'change');
   const actions = parts.filter(({ kind }) => kind === 'action');
   // What is asked for after the changes follows them: "e-postaları maskele ve excel olarak indir".

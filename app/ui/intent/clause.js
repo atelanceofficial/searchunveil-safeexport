@@ -1,12 +1,13 @@
 // Reads one command: which words mean something, which name columns or values, and what stays unexplained.
 import { findAmounts, findRanges, findTimes } from './amounts.js';
 import { DETECTORS } from '../../engine/detect.js';
-import { GROUPS, findMarks, stemsNear, weightOf } from './lexicon.js';
+import { GROUPS, TAILS, findMarks, stemsNear, weightOf } from './lexicon.js';
 import { findColumns, findValues, guessValues, typoEnding } from './names.js';
 import {
   ABLATIVE,
   ACCUSATIVE,
   DATIVE,
+  GENITIVE,
   LINK,
   NEGATIVE,
   NOMINATIVE,
@@ -40,9 +41,14 @@ function guessMarks(tokens, covered) {
   return marks;
 }
 
+/** "Olarak" only links words, and "tutar" is an amount, unless somebody asks "açık tutar mısın". */
+const isLookalike = ({ key, from }, tokens) =>
+  key === 'be'
+    ? tokens[from].word === 'olarak'
+    : key === 'stay' && tokens[from].word === 'tutar' && !/^mis/.test(tokens[from + 1]?.word ?? '');
+
 function readMarks(tokens, open) {
-  // "Olarak" only links words; it does not describe rows.
-  const found = findMarks(tokens, open).filter(({ key, from }) => key !== 'be' || tokens[from].word !== 'olarak');
+  const found = findMarks(tokens, open).filter((mark) => !isLookalike(mark, tokens));
   const whole = found.filter((mark) => !mark.partial);
   const covered = new Set();
   for (const { from, to } of whole) for (let at = from; at < to; at++) covered.add(at);
@@ -90,6 +96,32 @@ function joinNames(columns, marks) {
     if (generic >= 0) columns.splice(generic, 1);
     Object.assign(ref, { to: mark.to, bits: mark.bits, called: true });
     marks.splice(marks.indexOf(mark), 1);
+  }
+}
+
+/** Words that say whether a row has the thing named in front of them: "olmayan", "bulunan", "boş". */
+const saysWhether = (marks, tokens, at) =>
+  marks.some(
+    ({ key, from, partial }) =>
+      from === at &&
+      !partial &&
+      (['be', 'present', 'absent', 'blank', 'filled'].includes(key) || (key === 'contains' && tokens[at].word.startsWith('bulun'))),
+  );
+/**
+ * "Telefon numarası olmayanlar" have no phone. Read as a text to look for in the cells, "numarası" would make them
+ * the rows that have one.
+ */
+function joinTails(columns, marks, tokens, table) {
+  const kinds = marks.filter(({ key, partial }) => key.startsWith('category:') && !partial);
+  const flagOf = ({ key }) => DETECTORS.find((detector) => detector.key === key.slice(9))?.flag ?? 0;
+  for (const ref of [...columns].sort((a, b) => b.quality - a.quality)) {
+    if (!columns.includes(ref) || ref.quality < 0.6) continue;
+    const kind = kinds.find((mark) => mark.from <= ref.from && mark.to > ref.to && flagOf(mark) & table.byId.get(ref.column).flags);
+    const hasTail = ref.quality >= 0.9 && ref.bits & NOMINATIVE && TAILS.test(tokens[ref.to]?.word ?? '');
+    const { from, to } = kind ?? { from: ref.from, to: ref.to + Number(!!hasTail) };
+    if (to === ref.to || !/(?:s|[^aeiou])[iu]$/.test(tokens[to - 1].word) || !saysWhether(marks, tokens, to)) continue;
+    for (const other of columns.filter((own) => own !== ref && own.from >= from && own.to <= to)) columns.splice(columns.indexOf(other), 1);
+    Object.assign(ref, { from, to, bits: NOMINATIVE | POSSESSIVE });
   }
 }
 
@@ -143,6 +175,13 @@ const isMeasure = (ref, columns, marks, table) =>
       table.byId.get(own.column).type.kind === 'number',
   );
 
+/** "Tutar sütununun adını Fiyat yap" is about the heading "Tutar", although there is a column "Ad" as well. */
+const isNameOf = (ref, columns, marks) =>
+  !!(ref.bits & POSSESSIVE) &&
+  marks.some((mark) => mark.key === 'title' && !mark.partial && mark.from === ref.from && mark.to === ref.to) &&
+  [...columns, ...marks.filter(({ key, partial }) => key === 'column' && !partial)].some((own) => own.to === ref.from && own.bits & GENITIVE) &&
+  marks.some((mark) => ['rename', 'make', 'change'].includes(mark.key) && !mark.partial && mark.bits & ORDER && mark.from >= ref.to);
+
 /** "ikinci ad" when several columns are called "Ad"; without a number the others stay possible. */
 function chooseTwins(columns, amounts, table) {
   const chosen = new Set();
@@ -179,7 +218,7 @@ export function readText(tokens, open, table, today) {
   const { marks: found, covered } = readMarks(tokens, open);
   const marks = spellOut(found, table);
   let columns = findColumns(tokens, table, { marks, open }).filter((ref) => !isOrder(ref, tokens, marks));
-  columns = columns.filter((ref) => !isSumOf(ref, columns, marks, table));
+  columns = columns.filter((ref) => !isSumOf(ref, columns, marks, table) && !isNameOf(ref, columns, marks));
   const headings = columns.filter((ref) => ref.quality >= 0.9 && isHeading(ref, tokens, marks));
   const spoken = openUp(marks, columns, tokens).filter(
     (mark) => mark.key.startsWith('category:') || !headings.some((ref) => mark.from >= ref.from && mark.to <= ref.to),
@@ -213,6 +252,7 @@ export function readText(tokens, open, table, today) {
   columns = columns.filter((ref) => ref.quality > 0.5 || !named.some(({ column }) => column === ref.column));
   joinDates(columns, marks, table);
   joinNames(columns, kept);
+  joinTails(columns, kept, tokens, table);
   // "Kapıda ödeme" is a value, although "Ödeme" is a heading as well.
   columns = columns.filter(
     (ref) => !values.some((value) => !value.part && !value.partial && value.to - value.from > ref.to - ref.from && value.from <= ref.from && value.to >= ref.to),

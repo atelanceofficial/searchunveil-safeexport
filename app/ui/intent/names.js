@@ -1,9 +1,11 @@
 // Finds the table's own words in typed text: column names, however they are inflected or shortened, and cell values.
-import { DETECTORS } from '../../engine/detect.js';
+import { DETECTORS, NAME, detect, remains } from '../../engine/detect.js';
 import { fold } from '../../engine/text.js';
+import { readBoolean } from '../../engine/values.js';
 import { tokenize } from './tokens.js';
 import {
   NOMINATIVE,
+  ORDER,
   isVowel,
   looseEnding,
   markedEnding,
@@ -50,6 +52,16 @@ function formsOf(word) {
   return forms;
 }
 
+/** The kinds of personal data a column is there for. In a note they only turn up now and then. */
+function kindsOf({ flags = 0, about = 0, values = [] }) {
+  if (!flags || !values.length) return flags;
+  const cells = values.map((value) => String(value).slice(0, 200));
+  const isOnly = (text, flag) => detect(text) & flag && !/\p{L}{2}/u.test(remains(text, flag));
+  // Columns of names are known by their values as well; see `columnContext`.
+  const isFor = (flag) => about & flag || (flag !== NAME && cells.filter((text) => isOnly(text, flag)).length * 2 > cells.length);
+  return DETECTORS.reduce((kinds, { flag }) => (flags & flag && isFor(flag) ? kinds | flag : kinds), 0);
+}
+
 function compileColumn(source) {
   const words = wordsOf(source.name);
   const head = wordsOf(source.name.split(/[([]/)[0]).length || words.length;
@@ -68,7 +80,15 @@ function compileColumn(source) {
     adds: source.type?.kind === 'number' && !source.type.years && !IS_LABEL.test(words[head - 1] ?? ''),
     rate: source.type?.unit === '%',
     folded: (source.values ?? []).map((value) => fold(String(value))),
+    kinds: kindsOf(source),
   };
+}
+
+/** "Sipariş" above 1, 2, 3, 4: running numbers name the rows, and their sum says nothing. */
+function isCounter({ words, head, values = [] }, rows) {
+  if (!THINGS.test(words[head - 1] ?? '') || values.length < 4 || values.length < Math.min(rows, 60)) return false;
+  const numbers = values.map((value) => (/^\d+$/.test(value) ? Number(value) : NaN)).sort((a, b) => a - b);
+  return numbers.every((n, i) => !i || n === numbers[i - 1] + 1);
 }
 
 function compileValues(columns) {
@@ -88,7 +108,23 @@ function compileValues(columns) {
       if (state) states.push({ ...entry, ...state });
       if (words.length > 1) for (const word of new Set(words)) if (word.length > 2) put(pieces, word, entry);
     }
-  return { whole, pieces, states };
+  return { whole, pieces, states: [...states, ...columns.flatMap(answersOf)] };
+}
+
+/**
+ * "Ödendi" above cells such as "Evet" and "Hayır": there "Hayır" is what "Ödenmedi" would say in a cell of its own.
+ * `same` holds the other spellings of the answer.
+ */
+function answersOf({ id, words, type, values = [] }) {
+  const said = /^m[iu]$/.test(words.at(-1)) ? words.slice(0, -1) : words;
+  const state = type.kind === 'boolean' && said.length ? stateOf(said.at(-1)) : null;
+  if (!state) return [];
+  return [true, false].flatMap((answer) => {
+    const [value, ...same] = new Set(values.map((text) => String(text).trim()).filter((text) => readBoolean(text) === answer));
+    return value === undefined
+      ? []
+      : [{ column: id, value, same, words: said, heading: said.join(' '), stem: state.stem, denied: state.denied === answer }];
+  });
 }
 
 /** Numbers that only name a thing: a sum of years or codes says nothing. */
@@ -113,6 +149,7 @@ export function indexTable(context) {
   let index = known.get(context.columns);
   if (!index) {
     const columns = context.columns.map(compileColumn);
+    for (const column of columns) column.adds &&= !isCounter(column, context.rows);
     nameTwins(columns);
     const words = new Set(columns.flatMap((column) => column.words));
     index = { columns, words, byId: new Map(columns.map((column) => [column.id, column])), ...compileValues(columns) };
@@ -165,6 +202,25 @@ export function byPrice(clause, columns) {
 export function isRowNoun(clause, ref) {
   const { labels, flags } = clause.table.byId.get(ref.column);
   return labels && !flags && ref.quality < 0.9 && !clause.at(ref.to, 'column');
+}
+
+/** What rows are about: "izmir siparişlerini sil" takes rows away. */
+const THINGS =
+  /^(?:siparis|fatura|urun|islem|kayit|kayd|satir|musteri|kisi|insan|uye|calisan|personel|hasta|ogrenci|veli|kullanici|abone|yetkili|firma|sirket|tedarikci|bayi|sube|magaza|okul|kampanya|kalem|parca|dosya|belge|sozlesme|police|hasar|talep|basvuru|bilet|rezervasyon|randevu|odeme|tahsilat|satis|gider|gelir|masraf|harcama|hareket|sefer|arac|daire|sayfa|sayim|teklif|gonderi|kargo|ziyaret)/;
+const NAMES = /^(?:ad|isim|ism|soyad|soyis)/;
+const TEXTS = /^(?:not|aciklama|yorum|mesaj|detay|adres|unvan|metin|bilgi)/;
+/**
+ * "Telefonları", "maaşları" and "notları" are cells of a row. "Siparişleri", "müşterileri" and "ürünleri" are the rows
+ * themselves, also where a column has that name.
+ */
+export function isCellNoun(clause, ref) {
+  const { word } = clause.tokens[ref.from];
+  if (THINGS.test(word)) return ref.to - ref.from > 1 && ref.quality >= 0.9;
+  if (ref.key) return true;
+  const { type, flags } = clause.table.byId.get(ref.column);
+  if (isRowNoun(clause, ref)) return false;
+  if (type.kind === 'number' || type.kind === 'date' || TEXTS.test(word)) return true;
+  return flags === NAME ? NAMES.test(word) : !!flags;
 }
 
 /** "ne kadar satmışız", "en çok harcayan": they speak of money, although no column is named. */
@@ -325,7 +381,8 @@ function guessColumn(token, columns, words, unfinished) {
         });
       // "tıklanan" speaks of "Tıklama", "ziyaret edilen" of "Ziyaretçi".
       const shared = sharedStart(word, own);
-      if (shared >= 5 || (shared >= 4 && shared >= own.length * 0.6))
+      // "Satılan" is no "Satıcı".
+      if (shared >= 5 || (shared >= 4 && shared >= own.length * 0.6 && !/c[iu]$/.test(own)))
         out.push({ column: column.id, bits: 0, quality: 0.5, derived: true });
     }
   }
@@ -455,6 +512,8 @@ function stateOf(word) {
 }
 /** "ödenen", "onaylanmamış": the same said of the rows. */
 const DOING = /^(.{3,}?)(m[ae])?(?:y?[ae]n|m[iu]s)(?:[iu]n?|[ae]|d[ae]n?|l[ae]r[a-z]*)?$/;
+/** "Kaç kişi çalışmıyor", "kaç sipariş ödenmedi" */
+const DONE = /^(.{3,}?)(m[aeiu])?(?:[iu]?yor|[dt][iu])(?:l[ae]r)?$/;
 const bare = (stem) => stem.replace(/[aeiu]$/, '');
 /** Verbs that say nothing without the word in front of them: "iptal edilen", "teslim alınan". */
 const HELPING = /^(?:ed|edil|ol|yap|yapil|ver|veril|al|alin)$/;
@@ -464,9 +523,11 @@ const HELPING = /^(?:ed|edil|ol|yap|yapil|ver|veril|al|alin)$/;
  * and otherwise everything that is not "Ödendi". The words in front of the verb count as well: "teslim edilmeyen".
  */
 function findStates(tokens, at, states) {
-  const [, stem, denial] = (tokens[at].kind === 'word' && !tokens[at].tail && DOING.exec(tokens[at].word)) || [];
+  if (tokens[at].kind !== 'word' || tokens[at].tail) return [];
+  const doing = DOING.exec(tokens[at].word);
+  const [, stem, denial] = doing ?? DONE.exec(tokens[at].word) ?? [];
   if (!stem) return [];
-  const same = states.filter((state) => bare(state.stem) === bare(stem));
+  const same = states.filter((state) => bare(state.stem) === bare(stem) && (doing || state.heading));
   if (!same.length) return [];
   const lead = ({ words }) => words.length - 1;
   const said = same.filter(({ words }) =>
@@ -475,7 +536,7 @@ function findStates(tokens, at, states) {
   const longest = Math.max(...said.map(lead));
   const told = said.filter((state) => lead(state) === longest);
   // "Kısmen ödendi" is not what "ödenen" asks for, but "bekleyen" may well stand for "Onay bekliyor".
-  const only = !HELPING.test(stem) && new Set(same.map(({ value }) => value)).size === 1;
+  const only = !HELPING.test(stem) && new Set(same.map(({ value, heading }) => heading ?? value)).size === 1;
   const fit = told.length || !only ? told : same;
   const agreeing = fit.filter(({ denied }) => denied === !!denial);
   return (agreeing.length ? agreeing : fit).map((state) => ({
@@ -505,15 +566,24 @@ const LIKE_VALUES = new Set([
 /** Cell values named in the text: `{ from, to, bits, value, columns, quality, part }`. */
 export function findValues(tokens, table, { marks, open }) {
   const found = new Map();
-  const add = (from, match, { column, value }, quality, part) => {
+  const add = (from, match, { column, value, same = [] }, quality, part) => {
     const key = `${from}/${match.to}/${part ? '' : value}`;
     const ref = found.get(key);
     if (ref) {
       if (!ref.columns.includes(column)) ref.columns.push(column);
-    } else found.set(key, { from, ...match, value, columns: [column], quality, part });
+    } else found.set(key, { from, ...match, value, same, columns: [column], quality, part });
   };
   const meaning = (at) =>
     marks.some((mark) => !mark.partial && mark.from <= at && at < mark.to && !LIKE_VALUES.has(mark.key));
+  // "Ödenmeyenleri sil" is finished; it is not on its way to "Silgi" or "Silivri".
+  const isWord = (at) =>
+    marks.some(
+      (mark) =>
+        !mark.partial &&
+        mark.from <= at &&
+        at < mark.to &&
+        (mark.bits & ORDER || !(LIKE_VALUES.has(mark.key) || mark.key.startsWith('category:'))),
+    );
   for (let from = 0; from < tokens.length; from++) {
     const token = tokens[from];
     if (token.kind === 'sign' || (token.kind === 'number' && !token.tail && tokens.length > 1)) continue;
@@ -535,7 +605,7 @@ export function findValues(tokens, table, { marks, open }) {
           : matchValue(tokens, from, entry.words, last);
         if (match) add(from, match, entry, match.partial ? 0.6 : 1, false);
       }
-    if (last && token.kind === 'word' && token.word.length > (from ? 2 : 1) && !token.tail)
+    if (last && token.kind === 'word' && token.word.length > (from ? 2 : 1) && !token.tail && !isWord(from))
       for (const [first, entries] of table.whole)
         if (first.startsWith(token.word) && first !== token.word)
           for (const entry of entries) add(from, { to: from + 1, bits: NOMINATIVE, partial: true }, entry, 0.55, false);

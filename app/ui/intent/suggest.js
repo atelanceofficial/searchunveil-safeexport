@@ -1,6 +1,6 @@
 // What the command readers share: weighing a reading, naming columns, and finding what a verb is about.
 import { coverage } from './clause.js';
-import { startsFiller, weightOf } from './lexicon.js';
+import { TAILS, startsFiller, weightOf } from './lexicon.js';
 import {
   ABLATIVE,
   ACCUSATIVE,
@@ -86,9 +86,7 @@ export function asksAboutRepeats(clause) {
   return clause.get('howMany', 'which', 'tally', 'query', 'present', 'show', 'be') ? mark : null;
 }
 
-const TAILS =
-  /^(?:ad|isim|ism|numara|no|yontem|sekl|sekil|tur|tip|bilgi|durum|kism|alan|deger|veri|miktar|sayi|aded|adet|gider|harcama|liste)/;
-/** What follows a heading and belongs to it: "müşteri adı", "ödeme yöntemini", "tc numaraları". */
+/** The words behind headings that belong to them: "ödeme yöntemini", "tc numaraları". */
 export const tailsOf = (clause, refs) =>
   refs
     .filter(({ to, bits }) => to < clause.to && bits & NOMINATIVE && TAILS.test(clause.tokens[to].word))

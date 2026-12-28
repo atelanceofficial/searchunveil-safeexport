@@ -2,7 +2,7 @@
 // its first suggestion is carried out by the real engine, and the result is compared with the source rows.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DETECTORS } from '../app/engine/detect.js';
+import { ALL, DETECTORS } from '../app/engine/detect.js';
 import { FORMATS } from '../app/engine/formats/index.js';
 import { measured } from '../app/engine/infer.js';
 import { answer } from '../app/engine/profile.js';
@@ -114,6 +114,7 @@ function contextOf(table, extra = {}) {
       type: measured(outputType(table, column)),
       hidden: !options.columns.includes(column),
       flags: flags.get(column) ?? 0,
+      about: (table.context?.get(column) ?? 0) & ALL,
       values: [...new Set(body.map((row) => row[column]).filter(Boolean))].slice(0, 60),
     })),
     options,
@@ -1785,4 +1786,180 @@ test('toplam satırı komutla çıkar', () => {
   }
   assert.equal(read('toplam satırlarını sil', [4, 9]).title, 'Toplam satırlarını çıkar');
   assert.notEqual(read('toplam satırını sil', [])?.title, 'Toplam satırını çıkar');
+});
+
+// The tests below keep people from losing rows they asked to keep, and from opening cells they asked to hide.
+const lines = (text) => open(text.trim().split('\n').map((line) => line.split(';')));
+const PEOPLE = await lines(`
+Müşteri Adı;Telefon;E-posta;Şehir;Not
+Ayşe Yılmaz;0532 123 45 67;ayse@example.com;İzmir;VIP
+Mehmet Demir;0533 222 11 00;;Ankara;
+Işıl Kaya;;isil@example.com;İzmir;Arandı
+Can Aksoy;0537 666 55 44;;İstanbul;VIP`);
+const SALES = await lines(`
+Müşteri;Şehir;Ürün;Adet;Tutar;Durum
+Ayşe Yılmaz;İzmir;Defter;3;150,00;Ödendi
+Mehmet Demir;Ankara;Kalem;10;500,00;Ödenmedi
+Ali Çelik;İzmir;Defter;5;250,00;İptal edildi
+Zeynep Şahin;;Kalem;20;1.000,00;Bekliyor
+Can Aksoy;Iğdır;Silgi;;75,25;Ödenmedi
+İpek Aydın;Bursa;Çanta;2;;Ödendi
+Burak Öztürk;Ankara;Kalem;8;400,00;İade edildi
+Selin Koç;İzmir;Çanta;1;625,00;Kısmen ödendi`);
+const TEAM = await lines(`
+Ad Soyad;Departman;Unvan;Maaş;Çalışıyor
+Ayşe Yılmaz;Muhasebe;Uzman;45.000;Evet
+Mehmet Demir;Satış;Müdür;80.000;Evet
+Işıl Kaya;İnsan Kaynakları;Uzman;48.500;Hayır
+Ali Çelik;Satış;Temsilci;38.000;Evet
+Can Aksoy;Bilgi İşlem;Uzman;62.000;Hayır
+İpek Aydın;Muhasebe;Müdür;75.000;Evet
+Burak Öztürk;Satış;Temsilci;40.000;`);
+const first = (table, phrase) => understand(phrase, contextOf(table))[0];
+/** The names in the first column that are left after a phrase; nothing may be opened on the way. */
+async function whoStays(table, phrase) {
+  const suggestion = first(table, phrase);
+  assert.ok(suggestion, phrase);
+  const { next, rows } = await carryOut(table, suggestion);
+  const { allowed, allowedColumns, columns } = next.options;
+  assert.deepEqual([allowed, allowedColumns.size, columns], [0, 0, table.options.columns], phrase);
+  return rows.map(([name]) => name);
+}
+const namesOf = (table, but = []) => table.memory.slice(1).map(([name]) => name).filter((name) => !but.includes(name));
+const changesNothing = (table, phrases) => {
+  for (const phrase of phrases)
+    assert.deepEqual(understand(phrase, contextOf(table)).filter(({ kind }) => kind === 'change').map(({ title }) => title), [], phrase);
+};
+
+test('“telefonu olanlar kalsın” satırları seçer, telefonları açmaz', async () => {
+  for (const phrase of [
+    'telefonu olanlar kalsın',
+    'telefonu bulunanlar kalsın',
+    'telefonu kayıtlı olanlar kalsın',
+    'telefon numarası olanlar kalsın',
+    'telefon bilgisi olanlar kalsın',
+    'telefonu olmayanları sil',
+    'telefonu bulunmayanları sil',
+    'telefonu kayıtlı olmayanları sil',
+    'telefon numarası olmayanları sil',
+    'telefon numarası boş olanları sil',
+    'telefon bilgisi olmayanları çıkar',
+  ])
+    assert.deepEqual(await whoStays(PEOPLE, phrase), namesOf(PEOPLE, ['Işıl Kaya']), phrase);
+  for (const phrase of ['telefon numarası olanları sil', 'telefonu bulunanları sil'])
+    assert.deepEqual(await whoStays(PEOPLE, phrase), ['Işıl Kaya'], phrase);
+  const PHONE = DETECTORS.find(({ key }) => key === 'phone').flag;
+  for (const phrase of ['telefonlar açık kalsın', 'telefonları açık bırak'])
+    assert.equal(first(PEOPLE, phrase).patch(PEOPLE.options).allowed, PHONE, phrase);
+  // A cell that says it is a value, not a word about the column.
+  const state = await lines('Ad;Durum\nAyşe;Kayıtlı\nCan;Silindi\nEce;');
+  assert.deepEqual(await whoStays(state, 'durumu kayıtlı olanlar kalsın'), ['Ayşe']);
+});
+
+test('yalnızca bazı satırlar için söylenen maskeleme bütün sütuna uygulanmaz', async () => {
+  changesNothing(PEOPLE, [
+    'izmirdekilerin telefonunu açık bırak',
+    'vipler hariç telefonları maskele',
+    'izmir dışındaki telefonları gizle',
+    'izmir notlarını sil',
+  ]);
+  // Masking more than was asked for hurts nobody, as long as it is said.
+  assert.deepEqual(first(PEOPLE, 'telefonları maskele ama vipler kalsın').unread, ['vipler']);
+  changesNothing(TEAM, ['müdürlerin maaşlarını sil', 'müdürler hariç maaşları gizle', 'satış hariç isimleri maskele']);
+  assert.deepEqual(await whoStays(PEOPLE, 'izmir müşterilerini sil'), ['Mehmet Demir', 'Can Aksoy']);
+  assert.deepEqual(await whoStays(PEOPLE, 'izmir hariç müşterileri sil'), ['Ayşe Yılmaz', 'Işıl Kaya']);
+  for (const suggestion of understand('izmir telefonlarını sil', contextOf(PEOPLE)).filter(({ patch }) => patch))
+    assert.deepEqual(suggestion.patch(PEOPLE.options).filters, [], suggestion.title);
+});
+
+test('Evet ve Hayır yazan sütun başlığındaki fiille sorulur', async () => {
+  const count = async (phrase, by = 'count') => {
+    const { ask } = first(TEAM, phrase);
+    assert.equal(ask.op, by, phrase);
+    return (await answer(TEAM, ask)).value;
+  };
+  assert.equal(await count('kaç kişi çalışıyor'), 4);
+  assert.equal(await count('kaç kişi çalışmıyor'), 2);
+  assert.equal(await count('çalışmayanların toplam maaşı', 'sum'), 110500);
+  assert.equal(await count('çalışanların toplam maaşı', 'sum'), 238000);
+  assert.deepEqual(await whoStays(TEAM, 'çalışmayanları sil'), namesOf(TEAM, ['Işıl Kaya', 'Can Aksoy']));
+  const paid = await lines('Müşteri;Ödendi\nAyşe Yılmaz;Evet\nCan Aksoy;Hayır\nEce Koç;Evet');
+  assert.deepEqual(await whoStays(paid, 'ödenmeyenleri sil'), ['Ayşe Yılmaz', 'Ece Koç']);
+  assert.deepEqual(await whoStays(paid, 'ödenenleri sil'), ['Can Aksoy']);
+});
+
+test('emir, onunla başlayan bir değere tamamlanmaz', async () => {
+  assert.deepEqual(await whoStays(SALES, 'ödenmeyenleri sil'), namesOf(SALES, ['Mehmet Demir', 'Can Aksoy']));
+  const places = await lines('Ad;İlçe;Ürün\nAyşe;Silivri;Çıkartma\nCan;Şile;Kalem\nEce;Gebze;Maske');
+  assert.deepEqual(await whoStays(places, 'silivri satırlarını sil'), ['Can', 'Ece']);
+  assert.deepEqual(await whoStays(places, 'şiledekileri sil'), ['Ayşe', 'Ece']);
+  assert.deepEqual(await whoStays(places, 'ürünü maske olanları göster'), ['Ece']);
+});
+
+test('“değil” önünde duran sözü geri çevirir', async () => {
+  assert.deepEqual(await whoStays(SALES, 'ödenenleri değil ödenmeyenleri sil'), namesOf(SALES, ['Mehmet Demir', 'Can Aksoy']));
+  assert.deepEqual(await whoStays(SALES, 'iptalleri değil iadeleri sil'), namesOf(SALES, ['Burak Öztürk']));
+  assert.deepEqual(await whoStays(SALES, 'izmir değil ankara kalsın'), ['Mehmet Demir', 'Burak Öztürk']);
+});
+
+test('“ama … kalsın” silinecekleri azaltır, ayrı bir iş değildir', async () => {
+  for (const phrase of [
+    'ankara siparişlerini sil ama ödenmeyenler kalsın',
+    'ankara siparişlerini sil, ödenmeyenler kalsın',
+    'ankara siparişlerini gizle ama ödenmeyenler görünsün',
+    'ödenmeyenler kalsın ama ankara siparişlerini sil',
+  ])
+    assert.deepEqual(await whoStays(SALES, phrase), namesOf(SALES, ['Burak Öztürk']), phrase);
+  assert.deepEqual(await whoStays(SALES, 'iptalleri sil iadeler kalsın'), namesOf(SALES, ['Ali Çelik']));
+  changesNothing(SALES, ['ankara siparişlerini sil ama ödenmeyenleri silme']);
+  for (const phrase of ['müşterileri maskele ama tutar kalsın', 'müşterileri maskele, tutar kalsın', 'müşteriyi maskele tutar açık kalsın'])
+    assert.deepEqual([...first(SALES, phrase).patch(SALES.options).masks.keys()], [0], phrase);
+});
+
+test('“hariç” yalnızca adı geçenleri açık bırakır', async () => {
+  const two = await lines(`
+Müşteri Adı;Yetkili;Telefon;Cep;E-posta;Not
+Ayşe Yılmaz;Mehmet Demir;0532 123 45 67;0533 222 11 00;ayse@example.com;Mehmet Demir aradı
+Işıl Kaya;Can Aksoy;0535 444 33 22;0536 555 44 33;isil@example.com;Teslim edildi
+Ali Çelik;Zeynep Şahin;0537 666 55 44;0538 777 66 55;ali@example.com;Yarın aranacak
+Ece Koç;Efe Arslan;0539 888 77 66;0541 999 88 77;ece@example.com;Fatura kesildi`);
+  const readable = async (table, phrase) => {
+    const { names, rows } = await carryOut(table, first(table, phrase));
+    return names.filter((name, i) => rows.some((row) => row[i] && !row[i].includes('[GİZLİ]')));
+  };
+  for (const [phrase, open_] of [
+    ['müşteri adı hariç hepsini maskele', ['Müşteri Adı', 'Not']],
+    ['yetkili hariç hepsini maskele', ['Yetkili', 'Not']],
+    ['cep hariç hepsini maskele', ['Cep', 'Not']],
+    ['ad ve telefon hariç hepsini maskele', ['Müşteri Adı', 'Telefon', 'Not']],
+    ['telefonlar hariç hepsini maskele', ['Telefon', 'Cep', 'Not']],
+    ['isimler hariç hepsini maskele', ['Müşteri Adı', 'Yetkili', 'Not']],
+    ['yalnızca müşteri adı açık kalsın', ['Müşteri Adı', 'Not']],
+  ])
+    assert.deepEqual(await readable(two, phrase), open_, phrase);
+  // Names inside a note cannot be told apart from the names that are to stay, so this is said beforehand.
+  assert.equal(first(two, 'müşteri adı hariç hepsini maskele').caution, 'Not sütunundaki kişi adları açık kalabilir.');
+  assert.equal(first(two, 'e-posta hariç hepsini maskele').caution, undefined);
+  for (const phrase of ['isim ve telefon hariç hepsini maskele', 'telefon ve isim hariç hepsini maskele', 'isim, telefon hariç hepsini maskele', 'isim ve telefon dışındakileri maskele'])
+    assert.deepEqual(await readable(PEOPLE, phrase), ['Müşteri Adı', 'Telefon', 'Şehir', 'Not'], phrase);
+});
+
+test('en çok satan, en çok adet satılandır', async () => {
+  const top = async (phrase) => {
+    const { ask } = first(SALES, phrase);
+    const { groups: [{ key, value }] } = await answer(SALES, ask);
+    return [key, value];
+  };
+  assert.deepEqual(await top('en çok satan ürün'), ['Kalem', 38]);
+  assert.deepEqual(await top('en çok satılan ürün'), ['Kalem', 38]);
+  assert.deepEqual(await top('en az satan ürün'), ['Çanta', 3]);
+  assert.equal(first(tables.orders, 'en çok sipariş veren müşteri').ask.column, 1);
+  assert.equal(first(tables.orders, 'en çok hangi şehirden sipariş gelmiş').ask.column, ORDERS[0].indexOf('Şehir'));
+});
+
+test('“sütununun adını” başlığı anlatır, Ad sütununu değil', async () => {
+  const table = await lines('Ad;Tutar\nAyşe;10\nCan;20');
+  assert.equal(first(table, 'tutar sütununun adını fiyat yap').title, 'Tutar sütununun adını “fiyat” yap');
+  assert.equal(first(table, 'ad sütununun adını isim yap').title, 'Ad sütununun adını “isim” yap');
+  assert.equal(first(table, 'adı maskele').title, 'Ad sütununu maskele');
 });

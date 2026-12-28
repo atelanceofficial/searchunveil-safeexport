@@ -221,6 +221,18 @@ export const namesSomebody = (text, how) => namesIn(text, how, true).length > 0;
 export const headPeople = (labels) => labels.filter((label) => kindOf(label.trim()) & SURE).length > 1;
 export const isGiven = (label) => (kindOf(label.trim()) & (SURE | MAYBE)) > 0;
 
+/**
+ * The label of a row with sums. Nobody is called that, whatever the heading of the column promises. A company may be
+ * called "Total", so that word needs another one before it.
+ */
+const SUM_LABEL =
+  /^(?:(?:genel|ara|alt|ust|tum|son|net|brut) )*(?:toplam(?:i|lar|lari)?|ortalama(?:si)?)(?: \d{1,6})?(?: (?:tl|try|usd|eur|gbp|adet|kisi|kayit|satir|musteri|personel|ogrenci|siparis|fatura|urun|kalem|islem))?$|^(?:grand|sub|genel) total$/;
+export const isSumLabel = (text) => text.length < 40 && /topl|ortal|total/i.test(text) && SUM_LABEL.test(plain(text));
+const SUM_WORDS = String.raw`\s+(?:(?:genel|ara|alt)\s+)?(?:toplam[ıi]?|ortalama(?:s[ıi])?)\s*$`;
+const SUM_TAIL = new RegExp(`(?<=\\S)${SUM_WORDS}`, 'iu');
+/** What is no name in "Ayşe Yılmaz Toplam". */
+export const sumTail = (text) => (/topl|ortal/i.test(text) ? (SUM_TAIL.exec(text)?.[0] ?? '') : '');
+
 const NAME_ONLY = /^\p{L}[\p{L}.'’-]*(?:,?\s+\p{L}[\p{L}.'’-]*){0,4}$/u;
 /**
  * Whether the values of a column are the names of people. With `strict`, when the heading speaks of products or places,

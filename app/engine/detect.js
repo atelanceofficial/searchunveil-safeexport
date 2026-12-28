@@ -1,5 +1,5 @@
 // Finds personal and secret data. Every match is a possibility, never a verdict: the interface says so too.
-import { FREELY, IN_SENTENCES, STRICTLY, areNames, namesIn, namesSomebody } from './people.js';
+import { FREELY, IN_SENTENCES, STRICTLY, areNames, isSumLabel, namesIn, namesSomebody, sumTail } from './people.js';
 import { plain } from './text.js';
 import { readDate } from './values.js';
 
@@ -331,6 +331,12 @@ const countDigits = (text) => text.replace(/\D/g, '').length;
 function promised(context, text) {
   let flags = context & ALL;
   if (!flags || !/[\p{L}\p{N}]/u.test(text) || OWN_MASK.test(text)) return 0;
+  if (flags & (NAME | ADDRESS)) {
+    if (isSumLabel(text)) flags &= ~(NAME | ADDRESS);
+    // "[GİZLİ] Toplam"
+    const tail = sumTail(text);
+    if (tail && OWN_MASK.test(text.slice(0, -tail.length))) return 0;
+  }
   if (flags & NAME && !/\p{L}{2}/u.test(text)) flags &= ~NAME;
   if (flags & (BIRTH | IDENTITY) && !/\d/.test(text)) flags &= ~(BIRTH | IDENTITY);
   if (flags & EMAIL && !text.includes('@')) flags &= ~EMAIL;

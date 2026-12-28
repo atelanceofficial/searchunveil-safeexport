@@ -22,7 +22,7 @@ import { readPeriod } from './values.js';
 import { createWatcher, inferReplaced, inferType, isOrdered, measured } from './infer.js';
 import { FULL, HIDDEN, createMasker } from './mask.js';
 import { readMerged, readMergedBlock, unify } from './merge.js';
-import { areNames, headPeople, isGiven } from './people.js';
+import { areNames, headPeople, isGiven, isSumLabel, sumTail } from './people.js';
 import { compileSteps, fold, lower, rulesFor, typeAfter } from './text.js';
 import { asksForTotals, createTotals, isStillTotal } from './totals.js';
 
@@ -252,11 +252,13 @@ export function createProjector(table) {
 
   /**
    * Applies the masks in place. `note` collects states, categories and statistics. A heading stays readable in a hidden
-   * column, unless it is personal data itself: then the first row was no heading at all.
+   * column, unless it is personal data itself: then the first row was no heading at all. The word "Toplam" in a row with
+   * totals stays as well, or the sum would pass for one more entry of the list.
    */
   function finish(values, id, note, source) {
     const header = hasHeaders && id === 0;
     const edit = edits.size ? edits.get(id) : undefined;
+    const isTotal = !header && !!table.totals?.has(id);
     const people = header && headPeople(source.map((own, column) => edit?.get(column) ?? own ?? ''));
     for (let i = 0; i < width; i++) {
       const value = values[i];
@@ -269,7 +271,7 @@ export function createProjector(table) {
           flags = detect(value, contexts[i]);
           if (steps[i] || edit?.has(columns[i])) flags |= left(value, source, edit, columns[i], contexts[i], flags);
         }
-        if (header && !flags) chosen = null;
+        if ((header && !flags) || (isTotal && chosen && isSumLabel(value))) chosen = null;
         const audit = note?.audit;
         if (audit && flags) {
           bump(audit.hits, flags);
@@ -282,9 +284,11 @@ export function createProjector(table) {
         }
         let open = flags & ~allowed[i];
         if (chosen || personal & flags) {
+          const own = chosen ? flags : flags & personal;
+          const tail = isTotal ? sumTail(value) : '';
           values[i] = header
-            ? mask.heading(value, chosen ? flags : flags & personal, chosen ?? mode)
-            : mask(value, chosen ? flags : flags & personal, chosen ?? mode, !!chosen);
+            ? mask.heading(value, own, chosen ?? mode)
+            : mask(tail ? value.slice(0, -tail.length) : value, own, chosen ?? mode, !!chosen) + tail;
           state = MASKED;
           open &= ~personal;
           // Where only a part is hidden, another kind may stay readable in the rest.
@@ -308,7 +312,7 @@ export function createProjector(table) {
           const hidden = chosen || (mode === FULL && (state === MASKED || open));
           const rest = hidden ? '' : flags ? remains(value, flags) : value;
           const kind = textKind(rest);
-          if (kind >= (contexts[i] & PLACES ? SENTENCE : BRIEF)) noteText(audit.texts, columns[i] * 4 + kind, id);
+          if (kind >= (contexts[i] & PLACES ? SENTENCE : BRIEF) && !isSumLabel(rest)) noteText(audit.texts, columns[i] * 4 + kind, id);
         }
       }
       if (note?.states) note.states[i] = state;

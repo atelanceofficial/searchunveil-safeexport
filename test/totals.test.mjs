@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL } from '../app/engine/detect.js';
+import { ALIAS, FULL, HIDDEN } from '../app/engine/mask.js';
 import { joinFiles } from '../app/engine/merge.js';
 import { answer, profileTable } from '../app/engine/profile.js';
 import { openTable, reviseTable } from '../app/engine/table.js';
+import { change, csv } from './support/engine.mjs';
 
 const file = (text) => new File([text], 'liste.csv');
 /** A name, the file, and the rows that are totals; row 0 is the heading. */
@@ -109,4 +112,28 @@ test('birleşen dosyaların her birinin toplamı ayrı ayrı tanınır', async (
     assert.deepEqual([...table.totals], [3, 6], String(addSource));
     assert.equal((await answer(table, { op: 'sum', column: 2 })).value, 4200);
   }
+});
+
+test('a mask leaves the word that tells a total from an entry', async () => {
+  const first = async (table) => (await csv(table)).trim().split('\r\n').slice(1).map((line) => line.split(',')[0]);
+  const list = await openTable({ file: new Blob(['Müşteri;Telefon;Tutar\nAyşe Yılmaz;0532 123 45 67;100\nMehmet Demir;;200\nGENEL TOPLAM;;300\n']) });
+  assert.deepEqual([[...list.totals], list.pendingCount], [[3], 3]);
+  const everyWay = [{ personal: ALL }, { masks: new Map([[0, FULL]]) }];
+  for (const options of everyWay) assert.deepEqual(await first(await change(list, options)), [HIDDEN, HIDDEN, 'GENEL TOPLAM']);
+  const groups = await openTable({
+    file: new Blob(['Müşteri;Tutar\nAyşe Yılmaz;100\nAyşe Yılmaz;200\nAyşe Yılmaz Toplam;300\nMehmet Demir;50\nMehmet Demir Toplamı;50\nGenel Toplam;350\n']),
+  });
+  assert.deepEqual([...groups.totals], [3, 5, 6]);
+  for (const options of everyWay)
+    assert.deepEqual(await first(await change(groups, options)), [HIDDEN, HIDDEN, `${HIDDEN} Toplam`, HIDDEN, `${HIDDEN} Toplamı`, 'Genel Toplam']);
+  // A stand-in name stays the same in the total of that person.
+  const named = await change(groups, { personal: ALL, mode: ALIAS });
+  const [one, two, total] = await first(named);
+  assert.deepEqual([one, total], [two, `${two} Toplam`]);
+  assert.equal((await openTable({ file: new Blob([await csv(named)]) })).pendingCount, 0);
+  // Where nothing is added up, the words are values like the others.
+  const firms = await openTable({ file: new Blob(['Müşteri;Tutar\nTotal;100\nAyşe Yılmaz;200\nShell;50\n']) });
+  assert.deepEqual(await first(await change(firms, { personal: ALL })), [HIDDEN, HIDDEN, HIDDEN]);
+  const kinds = await openTable({ file: new Blob(['Tür;Değer\nTotal;180\nHDL;50\nToplam;200\nLDL;90\n']) });
+  assert.deepEqual(await first(await change(kinds, { masks: new Map([[0, FULL]]) })), Array(4).fill(HIDDEN));
 });

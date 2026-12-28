@@ -4,6 +4,7 @@ import { decodeMarkup } from '../engine/letters.js';
 import { sizeOf } from '../engine/size.js';
 import { chunks, csvWriter, serveReader } from './common.js';
 import { readOffice, xml } from './office.js';
+import { mergedNotes } from './merged.js';
 import { choicesOf, count, difRows, likely, stacked, tablesOf } from './web.js';
 
 /** Each direct child of the document element is a record. Attributes get an @, nested values get a path. */
@@ -81,11 +82,11 @@ async function readWeb(file, progress, choice) {
   const choices = choicesOf(tables);
   if (tables.length > 1 && choice == null) return { choices, choice: likely(tables) };
   const index = choice ?? 0;
-  const { rows, width, hidden, cut, again, isHidden } = tables[index] ?? stacked(tables);
+  const { rows, width, hidden, cut, again, isHidden, spread } = tables[index] ?? stacked(tables);
   if (rows.length * width > LIMIT) return { choices, choice: index, issue: 'Bu tablo tarayıcıda açılamayacak kadar geniş. Excel’de gereken bölümü ayrı bir dosyaya kaydedip onu açın.' };
   const out = csvWriter();
   for (const row of rows) out.row(Array.from({ length: width }, (_, i) => row[i]));
-  const notes = [];
+  const notes = mergedNotes(spread);
   if (cut) notes.push({ note: `Sayfanın göstermediği metinler alınmadı (${count(cut)} hücre).`, done: `sayfanın göstermediği metinler alınmadı (${count(cut)} hücre)` });
   if (isHidden && tables.length === 1) notes.push({ note: 'Sayfa bu tabloyu göstermiyor. Yine de açıldı.', done: 'sayfanın göstermediği tablo açıldı' });
   if (again) notes.push({ done: `${again === 1 ? 'yinelenen başlık satırı' : `yinelenen ${count(again)} başlık satırı`} alınmadı` });

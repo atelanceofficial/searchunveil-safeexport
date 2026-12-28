@@ -6,6 +6,7 @@ import { csvWriter, serveReader } from './common.js';
 import { readDbase } from './dbase.js';
 import { cellText } from './excel-text.js';
 import { plainCells, unsolved } from './excel-xml.js';
+import { HEADS, createMerged, mergedNotes } from './merged.js';
 import { lookIntoOds } from './ods.js';
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -118,6 +119,15 @@ serveReader(async (file, { choice }, progress) => {
     const own = sheet[kind === 'rows' ? '!rows' : '!cols']?.[i];
     return !!own && (!!own.hidden || isFlat(own));
   };
+  const textAt = (r, i) => {
+    const cell = cellAt(r, columns[i]);
+    return holds(cell) ? cellText(cell, SSF, formatting[i]) : '';
+  };
+  const starts = new Map();
+  const placeOf = new Map(columns.map((c, i) => [c, i]));
+  for (const { s, e } of sheet['!merges'] ?? [])
+    if (e.r > s.r && placeOf.has(s.c)) starts.set(s.r, [...(starts.get(s.r) ?? []), { column: placeOf.get(s.c), end: e.r }]);
+  const merged = starts.size ? createMerged(rows.slice(0, HEADS).map((r) => columns.map((_, i) => textAt(r, i))), rows) : null;
   const hiddenRows = [];
   const filled = columns.map(() => false);
   // A program that writes a workbook without calculating leaves zeros behind and asks Excel to calculate.
@@ -130,10 +140,11 @@ serveReader(async (file, { choice }, progress) => {
       const cell = cellAt(r, c);
       if (!holds(cell)) return '';
       filled[i] = true;
-      if (cell.t !== 'z' && !(asksExcel && cell.f && cell.v === 0)) return cellText(cell, SSF, formatting[i]);
+      if (cell.t !== 'z' && !(asksExcel && cell.f && cell.v === 0)) return textAt(r, i);
       formulas++;
       return '=' + (cell.f || cell.F);
     });
+    merged?.fill(values, r, starts.get(r));
     out.row(values);
     if (isHidden('rows', r) && values.some(Boolean)) hiddenRows.push(at);
     const current = Math.floor(20 + (80 * (at + 1)) / rows.length);
@@ -144,5 +155,14 @@ serveReader(async (file, { choice }, progress) => {
   const hidden = hiddenRows.length || hiddenColumns.length ? { rows: hiddenRows, columns: hiddenColumns } : undefined;
   // Blank rows at the top of a sheet are not part of its table, but people count them.
   const top = rows.at(-1) - rows[0] === rows.length - 1 ? rows[0] : 0;
-  return { blob: out.finish(), choices, choice: index, known, hidden, top, formulas: Math.max(formulas, inOds?.formulas ?? 0, markup && !inOds ? unsolved(markup, index) : 0) };
+  return {
+    blob: out.finish(),
+    choices,
+    choice: index,
+    known,
+    hidden,
+    top,
+    formulas: Math.max(formulas, inOds?.formulas ?? 0, markup && !inOds ? unsolved(markup, index) : 0),
+    notes: mergedNotes(merged?.told),
+  };
 });

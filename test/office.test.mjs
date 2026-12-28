@@ -44,6 +44,20 @@ test('merged cells and tables inside of cells keep every value in its column', a
   assert.deepEqual(await open(await odt(spread), 'a.odt'), [['Ad', 'Ay', 'Tutar'], ['Toplam', '', '5']]);
 });
 
+test('a merged cell of a document names all of its rows', async () => {
+  const rows = [['Şube', 'Ürün', 'Tutar'], ['Van', 'Masa', '100'], ['Van', 'Lamba', '200'], ['Muş', 'Halı', '50']];
+  const expected = { rows, notes: ['Birleşik hücrelerin yazısı kapladığı her satıra yazıldı.'] };
+  const first = `<w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr>${p('Van')}</w:tc>`;
+  const below = '<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>';
+  assert.deepEqual(await open(await word(table([rows[0], [first, 'Masa', '100'], [below, 'Lamba', '200'], rows[3]])), 'a.docx'), expected);
+  const cell = (text, own = '') => `<table:table-cell${own}><text:p>${text}</text:p></table:table-cell>`;
+  const covered = [rows[0].map((text) => cell(text)), [cell('Van', ' table:number-rows-spanned="2"'), cell('Masa'), cell('100')], ['<table:covered-table-cell/>', cell('Lamba'), cell('200')], rows[3].map((text) => cell(text))];
+  assert.deepEqual(await open(await odt(`<table:table>${covered.map((row) => `<table:table-row>${row.join('')}</table:table-row>`).join('')}</table:table>`), 'a.odt'), expected);
+  const box = (text, own = '') => `<a:tc${own}><a:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></a:txBody></a:tc>`;
+  const slide = [rows[0].map((text) => box(text)), [box('Van', ' rowSpan="2"'), box('Masa'), box('100')], ['<a:tc vMerge="1"><a:txBody><a:p/></a:txBody></a:tc>', box('Lamba'), box('200')], rows[3].map((text) => box(text))];
+  assert.deepEqual(await open(await zip({ 'ppt/slides/slide1.xml': `<p:sld><a:tbl>${slide.map((row) => `<a:tr>${row.join('')}</a:tr>`).join('')}</a:tbl></p:sld>` }), 'a.pptx'), expected);
+});
+
 test('deleted, hidden and doubled words stay out, and it is told', async () => {
   const box = `<w:txbxContent>${p('Toplam 1.250,00')}</w:txbxContent>`;
   const body = [

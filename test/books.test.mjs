@@ -1,6 +1,7 @@
 // Files that call themselves workbooks: web pages, plain lists, exchange formats and books from before Unicode.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { utils, write } from 'xlsx';
 import { sniff } from '../app/engine/files.js';
 import { decodeMarkup, encodingOf } from '../app/engine/letters.js';
 import { prepare } from '../app/readers/host.js';
@@ -234,6 +235,46 @@ test('workbooks of Excel 2003 keep every word of a cell, and tell formulas and c
     rows: [['No', 'Ad', 'Tutar'], ['1', 'Ali Can & Oğlu', ''], ['2', 'a <b>', '5']],
     hidden: { rows: [2], columns: [0] },
     formulas: 1,
+  });
+});
+
+test('the text of a merged cell stands in all of its rows, and its amount is counted once', async () => {
+  const cells = [
+    ['Kasım raporu', null, null, null, null],
+    ['Şube', 'Yıl', 'Satış', null, 'Kira'],
+    [null, null, 'Ürün', 'Tutar', null],
+    ['Van', 2025, 'Masa', 100, 900],
+    [null, null, 'Lamba', 200, null],
+    [null, 2026, 'Halı', 50, null],
+    [null, null, null, null, null],
+    ['Muş', null, 'Koltuk', 300, 400],
+  ];
+  const merges = ['A1:E1', 'A2:A3', 'B2:B3', 'C2:D2', 'E2:E3', 'A4:A7', 'B4:B5', 'E4:E6', 'B6:B8'];
+  const expected = [
+    ['Kasım raporu', '', '', '', ''],
+    ['Şube', 'Yıl', 'Satış', '', 'Kira'],
+    ['', '', 'Ürün', 'Tutar', ''],
+    ['Van', '2025', 'Masa', '100', '900'],
+    ['Van', '2025', 'Lamba', '200', ''],
+    ['Van', '2026', 'Halı', '50', ''],
+    ['', '', '', '', ''],
+    ['Muş', '2026', 'Koltuk', '300', '400'],
+  ];
+  const notes = ['Birleşik hücrelerin yazısı kapladığı her satıra yazıldı, sayısı ilk satırda kaldı.'];
+  const sheet = utils.aoa_to_sheet(cells);
+  sheet['!merges'] = merges.map((own) => utils.decode_range(own));
+  const book = utils.book_new();
+  utils.book_append_sheet(book, sheet, 'Liste');
+  for (const [bookType, name] of [['xlsx', 'a.xlsx'], ['xlsb', 'a.xlsb'], ['biff8', 'a.xls'], ['xlml', 'b.xls'], ['ods', 'a.ods']])
+    assert.deepEqual(await open(write(book, { bookType, type: 'buffer' }), name), { rows: expected, notes }, name);
+  // Without anything to fill there is nothing to tell.
+  sheet['!merges'] = [utils.decode_range('A1:E1'), utils.decode_range('C2:D2')];
+  assert.deepEqual((await open(write(book, { bookType: 'xlsx', type: 'buffer' }), 'a.xlsx'))[4], ['', '', 'Lamba', '200', '']);
+  // On a web page a merged cell ends with its group of rows.
+  const web = '<table><thead><tr><th>Şube<th>Ürün<th>Tutar<tbody><tr><td rowspan=9>Van<td>Masa<td>100<tr><td>Lamba<td>200<tbody><tr><td><td>Halı<td>50</table>';
+  assert.deepEqual(await open(web, 'a.xls'), {
+    rows: [['Şube', 'Ürün', 'Tutar'], ['Van', 'Masa', '100'], ['Van', 'Lamba', '200'], ['', 'Halı', '50']],
+    notes: ['Birleşik hücrelerin yazısı kapladığı her satıra yazıldı.'],
   });
 });
 

@@ -1,6 +1,7 @@
 // The tables of a web page. Banks, shops and bookkeeping programs hand them out as Excel files, with the ending .xls.
 // The page is only ever read as text: nothing in it runs, loads anything or becomes a part of this page.
 import { startsWithHeadings } from '../engine/headings.js';
+import { fillMerged } from './merged.js';
 
 /** The names of U+00A0 to U+00FF, in their order. */
 const LATIN =
@@ -137,7 +138,10 @@ function endRow(table, outer) {
   const { row, below } = table;
   if (!row) return;
   below.forEach((left, column) => left && below[column]--);
-  for (const { at, columns, rows } of row.tall) for (let i = at; i < at + columns; i++) below[i] = Math.max(below[i] ?? 0, rows - 1);
+  for (const { at, columns, rows } of row.tall) {
+    for (let i = at; i < at + columns; i++) below[i] = Math.max(below[i] ?? 0, rows - 1);
+    if (row.values[at]) table.merged.push({ row: table.rows.length, column: at, end: table.rows.length + rows - 1 });
+  }
   if (row.at) {
     if (row.isHidden) table.hidden.push(table.rows.length);
     if (row.isHeading) table.headings.add(table.rows.length);
@@ -181,7 +185,8 @@ function columnsOf(table, own, isGone) {
 }
 
 /** Leaves out the empty rows around a table. `hidden` follows. */
-function trimmed({ rows, hidden, width, filled, heading, headings, isInner, isHidden, closed, veiled, seen, cut }) {
+function trimmed({ rows, merged, hidden, width, filled, heading, headings, isInner, isHidden, closed, veiled, seen, cut }) {
+  const spread = fillMerged(rows, merged);
   let from = 0;
   let to = rows.length;
   while (from < to && !rows[from].some(Boolean)) from++;
@@ -196,6 +201,7 @@ function trimmed({ rows, hidden, width, filled, heading, headings, isInner, isHi
     width,
     filled,
     cut,
+    spread,
     isInner,
     isHidden,
     isNamed: headings.has(from),
@@ -273,7 +279,7 @@ function scan(html, progress, uneven = new Set()) {
         continue;
       }
       const fresh = {
-        rows: [], hidden: [], below: [], headings: new Set(), width: 0, filled: 0, cut: 0, columns: 0,
+        rows: [], hidden: [], below: [], merged: [], headings: new Set(), width: 0, filled: 0, cut: 0, columns: 0,
         closed: new Set(), veiled: new Set(), seen: new Set(),
         isInner: !!table,
         isHidden: isGone || !!veil || !!table?.isHidden || !!cell?.isHidden,
@@ -293,6 +299,8 @@ function scan(html, progress, uneven = new Set()) {
       } else if (name === 'col') columnsOf(table, own, isGone);
       else if (name === 'tbody' || name === 'thead' || name === 'tfoot') {
         endRow(table, outer);
+        // A merged cell ends with its group.
+        for (const own of table.merged) own.end = Math.min(own.end, table.rows.length - 1);
         Object.assign(table, { below: [], isGroupHidden: isGone, isHead: name === 'thead' && !slash });
       } else if (name === 'caption') table.title = slash ? null : (table.heading = { lines: [], line: '' });
       else if (isVeiled) continue;
@@ -373,7 +381,8 @@ export function stacked(tables) {
   const shown = shownOf(tables);
   const outer = shown.filter(({ isInner }) => !isInner);
   const parts = outer.length > 1 ? outer : shown;
-  const out = { title: '', rows: [], hidden: { rows: [], columns: [] }, width: Math.max(...parts.map(({ width }) => width)), cut: parts.reduce((sum, { cut }) => sum + cut, 0), again: 0 };
+  const spread = { written: parts.some((own) => own.spread?.written), left: parts.some((own) => own.spread?.left) };
+  const out = { title: '', rows: [], hidden: { rows: [], columns: [] }, width: Math.max(...parts.map(({ width }) => width)), cut: parts.reduce((sum, { cut }) => sum + cut, 0), again: 0, spread };
   const isNamed = parts[0].isNamed || startsWithHeadings(parts[0].rows);
   // A column that is hidden in all of them stays, and is told. Hidden in some, it would stand below a heading that is shown.
   out.hidden.columns = parts[0].hidden.columns.filter((at) => parts.every(({ hidden, width }) => width <= at || hidden.columns.includes(at)));

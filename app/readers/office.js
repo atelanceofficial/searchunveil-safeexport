@@ -2,6 +2,7 @@
 // to the page as markup.
 import { SaxesParser } from 'saxes';
 import { csvWriter } from './common.js';
+import { fillMerged, mergedNotes } from './merged.js';
 import { choicesOf, count, likely, stacked } from './web.js';
 
 const LIMIT = 2e8;
@@ -117,13 +118,15 @@ async function walk(entry, odf, about, visit) {
     const value = () => attributes[Object.keys(attributes).find((key) => localOf(key) === 'val')];
     const table = grid.at(-1);
     if (tag === 'tbl' || name === 'table:table') {
-      const fresh = { title: '', rows: [], width: 0, filled: 0, isInner: !!table, isHidden: isPageHidden, isNamed: false, hidden: { rows: [], columns: [] }, cut: 0 };
+      const fresh = { title: '', rows: [], width: 0, filled: 0, isInner: !!table, isHidden: isPageHidden, isNamed: false, hidden: { rows: [], columns: [] }, cut: 0, merged: [], tall: [] };
       grid.push(fresh);
       about.tables.push(fresh);
     } else if (table && (tag === 'tr' || tag === 'table-row')) table.row = { values: [], at: 0 };
     else if (table?.row && (tag === 'tc' || tag === 'table-cell' || tag === 'covered-table-cell'))
-      table.cell = { text: [], size: 1, again: span(attributes['table:number-columns-repeated']) };
+      table.cell = { text: [], size: 1, again: span(attributes['table:number-columns-repeated']), rows: span(attributes['table:number-rows-spanned'] ?? attributes.rowSpan) };
     else if (table?.cell && tag === 'gridSpan') table.cell.size = span(value());
+    // Word marks the first cell with "restart" and each one below it with nothing.
+    else if (table?.cell && tag === 'vMerge') table.cell.merge = value() === 'restart' ? 'first' : 'below';
     else if (table?.row && !table.cell && tag === 'gridBefore') table.row.at = span(value());
     else if (table?.row && tag === 'tblHeader' && !table.rows.length) table.isNamed = !isOff(value());
 
@@ -159,8 +162,11 @@ async function walk(entry, odf, about, visit) {
   function endPart(tag) {
     const table = grid.at(-1);
     if (tag === 'tc' || tag === 'table-cell' || tag === 'covered-table-cell') {
-      const { row, cell } = table;
+      const { row, cell, rows, merged, tall } = table;
       const text = cell.text.join('\n');
+      if (cell.merge === 'below' && tall[row.at]) tall[row.at].end = rows.length;
+      else tall[row.at] = null;
+      if (cell.merge === 'first' || cell.rows > 1) merged.push((tall[row.at] = { row: rows.length, column: row.at, end: rows.length + cell.rows - 1 }));
       if (text) {
         for (let i = 0; i < cell.again; i++) row.values[row.at + i] = text;
         table.filled += cell.again;
@@ -171,7 +177,10 @@ async function walk(entry, odf, about, visit) {
     } else if (tag === 'tr' || tag === 'table-row') {
       if (table.row.at) table.rows.push(table.row.values);
       table.row = null;
-    } else grid.pop();
+    } else {
+      grid.pop();
+      table.spread = fillMerged(table.rows, table.merged);
+    }
   }
   parser.on('closetag', ({ name }) => {
     const tag = tags.pop();
@@ -256,7 +265,8 @@ export async function readOffice(entries, byPath, type, progress, choice) {
   const hiddenOf = (hidden) => (hidden.rows.length || hidden.columns.length ? hidden : undefined);
   if (!index) return { blob: words.finish(), choices, choice: 0, notes, hidden: hiddenOf({ rows: hiddenRows, columns: [] }) };
 
-  const { rows, width, hidden } = tables[index - 1] ?? stacked(tables);
+  const { rows, width, hidden, spread } = tables[index - 1] ?? stacked(tables);
+  notes.push(...mergedNotes(spread));
   if (rows.length * width > LIMIT) return { choices, choice: index, issue: 'Bu tablo tarayıcıda açılamayacak kadar geniş.' };
   const out = csvWriter();
   for (const row of rows) out.row(Array.from({ length: width }, (_, i) => row[i]));

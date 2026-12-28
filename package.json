@@ -1,6 +1,6 @@
 {
   "name": "searchunveil-safeexport",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Nihandar prepares the copy of your table that you can share. Your file never leaves your device. Includes a small CSV library.",
   "type": "module",
   "private": true,

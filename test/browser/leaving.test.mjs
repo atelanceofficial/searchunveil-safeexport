@@ -193,19 +193,18 @@ describe('çıkmadan önce', { concurrency: 3 }, () => {
     run(async (app, page) => {
       await app.open(file('Ayşe Yılmaz bordro.csv', 'Ay,Tutar\nOcak,5\nŞubat,6\n'));
       await app.ready('Ayşe Yılmaz bordro.csv');
-      const copied = async (format) => {
-        await app.format(format);
-        await page.evaluate(() => navigator.clipboard.writeText('henüz değil'));
+      const copy = async () => {
         await page.click('#copy');
-        await page.waitForFunction(async () => (await navigator.clipboard.readText()) !== 'henüz değil');
         assert.equal(await asked(page), '');
-        return page.evaluate(() => navigator.clipboard.readText());
       };
-      assert.match(await copied('SQL'), /CREATE TABLE "tablo"/);
+      await app.format('SQL');
+      await app.copied(copy, /CREATE TABLE "tablo"/);
       await noted(page, '2 satır panoya kopyalandı. Kişisel veri olabileceği için dosya adı yazılmadı.');
-      assert.match(await copied('Web sayfası'), /<title>Tablo<\/title>[^]*<h1 id="title">Tablo<\/h1>/);
+      await app.format('Web sayfası');
+      await app.copied(copy, /<title>Tablo<\/title>[^]*<h1 id="title">Tablo<\/h1>/);
       await page.locator('#export .name input').fill('Mart özeti');
-      assert.match(await copied('SQL'), /CREATE TABLE "mart_ozeti"/);
+      await app.format('SQL');
+      await app.copied(copy, /CREATE TABLE "mart_ozeti"/);
     }));
 
   it('kopyalanan satır, başlıktaki açık adları da sayar', () =>
@@ -213,9 +212,8 @@ describe('çıkmadan önce', { concurrency: 3 }, () => {
       await app.open(file('puantaj.csv', 'Tarih;Ayşe Yılmaz Giriş;Ayşe Yılmaz Çıkış\n01.03.2026;08:00;17:00\n02.03.2026;08:05;17:10\n'));
       await app.ready('puantaj.csv');
       await page.locator('#grid').getByRole('rowheader').first().click();
-      await page.locator('#panel').getByRole('button', { name: 'Kopyala', exact: true }).click();
+      await app.copied(() => page.locator('#panel').getByRole('button', { name: 'Kopyala', exact: true }).click(), /^Tarih: 01\.03\.2026\nAyşe Yılmaz Giriş: 08:00/);
       await noted(page, 'Satır kopyalandı. 2 hücre maskelenmemiş');
-      assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Tarih: 01\.03\.2026\nAyşe Yılmaz Giriş: 08:00/);
     }));
 
   it('arama satır gizliyorsa hangi satırların çıkacağı sorulur', () =>

@@ -173,7 +173,7 @@ Object.assign(app, {
     const rows = await host.run('rows', { table, view: wholeView(table), offset: 0, limit });
     return { header: table.options.columns.map((column) => columnName(table, column)), rows: rows.map(({ values }) => values) };
   },
-  answer: (ask, result) => answerPanel(app, ask, result),
+  answer: (ask, result, remark) => answerPanel(app, ask, result, remark),
   act(action) {
     const { name } = action;
     if (!session.table && !['open', 'paste', 'merge', 'help', 'theme'].includes(name)) return toast(NO_FILE);

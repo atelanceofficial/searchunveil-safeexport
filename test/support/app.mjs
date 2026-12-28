@@ -215,6 +215,17 @@ export async function openApp(browser, { width = 1440, height = 900, theme = 'da
       const answer = page.locator('.popover.guard:not([inert])').getByRole('button', { name: /^(?:Tüm [\d.]+ satırı|Maskelemeden|Olduğu gibi|Bu adla) (?:indir|kopyala)$/ });
       for (let asked = 0; asked < 3 && (await answer.isVisible()); asked++) await answer.click();
     },
+    /** What `act` puts on the clipboard. Other pages share it, so what one of them has written over is copied again. */
+    async copied(act, wanted) {
+      let text = '';
+      for (let tries = 0; tries < 8 && !wanted.test(text); tries++) {
+        await act();
+        await page.waitForTimeout(150);
+        text = await page.evaluate(() => navigator.clipboard.readText());
+      }
+      assert.match(text, wanted);
+      return text;
+    },
     /** What `act` downloads: its name and its bytes. */
     async download(act) {
       const [found] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), act()]);

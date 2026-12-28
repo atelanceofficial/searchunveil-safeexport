@@ -46,7 +46,8 @@ function lineOf(result) {
 
 const NAMES = { sum: 'Toplam', avg: 'Ortalama', median: 'Ortanca', min: 'En küçük', max: 'En büyük', count: 'Satır sayısı', distinct: 'Farklı değer sayısı', top: 'Dağılım' };
 
-export function answerPanel(app, ask, result) {
+/** `remark` says what was passed over in the question. It holds until another one is put in the panel. */
+export function answerPanel(app, ask, result, remark = '') {
   const { host, session } = app;
   const body = h('div');
   const save = h('button', { type: 'button', class: 'link', onclick: () => guard(save, 'indir', saveRows) });
@@ -145,6 +146,7 @@ export function answerPanel(app, ask, result) {
     try {
       const next = await host.run('answer', { table: session.table, ask }, { signal });
       result = next;
+      remark = '';
       draw();
     } catch (error) {
       if (error?.name === 'AbortError') return;
@@ -179,7 +181,7 @@ export function answerPanel(app, ask, result) {
     const { table } = session;
     own.title.textContent = answerTitle(table, ask);
     const conditions = (ask.filters ?? []).map((filter) => filterText(table, filter));
-    own.intro.textContent = `${num(result.rows)} satırdan hesaplandı${conditions.length ? `. ${conditions.join(', ')}` : ''}`;
+    own.intro.textContent = `${remark && `${remark} `}${num(result.rows)} satırdan hesaplandı${conditions.length ? `. ${conditions.join(', ')}` : ''}`;
     if (problem) {
       body.replaceChildren(controls(), h('p', { class: 'issue' }, problem));
       return;

@@ -153,15 +153,28 @@ describe('tablo', { concurrency: 3 }, () => {
       };
       assert.deepEqual(await take('Maskele ve indir'), ['yanit.csv', ['Gün', '[GİZLİ] toplamı']]);
       assert.deepEqual(await take('Maskelemeden indir'), ['Gün sütununa göre Ayşe toplamı.csv', ['Gün', 'Ayşe toplamı']]);
-      await panel.getByRole('button', { name: 'Kopyala' }).click();
-      await guard.getByRole('button', { name: 'Maskele ve kopyala' }).click();
-      await page.getByText('Yanıt kopyalandı').waitFor();
-      assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Gün\t\[GİZLİ\] toplamı\n/);
+      await app.copied(async () => {
+        await panel.getByRole('button', { name: 'Kopyala' }).click();
+        await guard.getByRole('button', { name: 'Maskele ve kopyala' }).click();
+      }, /^Gün\t\[GİZLİ\] toplamı\n/);
       await panel.getByRole('button', { name: 'Tablo olarak aç' }).click();
       await app.ready('Gün sütununa göre Ayşe toplamı.csv');
       assert.match(await app.status(), /^1 hücre maskelenmemiş/);
       await page.click('#download');
       assert.match(await guard.innerText(), /^1 hücre maskelenmemiş[^]*Dosya adında kişisel veri olabilir/);
+    }));
+
+  it('yanıt, sorunun anlaşılmayan yerini de söyler', () =>
+    run(async (app, page) => {
+      // Once the headings are masked nobody knows whose hours these are, so the answer must not pass for hers.
+      await app.open(file('mesai.csv', 'Gün;Ayşe Yılmaz;Mehmet Demir\nPazartesi;8;9\nSalı;8;5\n'));
+      await app.ready('mesai.csv');
+      await app.command('kişisel verileri maskele');
+      await app.command('güne göre Mehmet Demir toplamı');
+      const intro = page.locator('#panel p').first();
+      assert.equal(await intro.innerText(), '“Mehmet Demir” anlaşılmadı. 2 satırdan hesaplandı');
+      await page.locator('#panel').getByLabel('Sütun').selectOption('2');
+      await page.waitForFunction(() => /^2 satırdan/.test(document.querySelector('#panel p').textContent));
     }));
 
   it('komutla bir sütuna gidilir', () =>

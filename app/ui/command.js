@@ -229,7 +229,7 @@ export function createCommand(app) {
       }
       const { answer } = trial;
       clear();
-      app.answer(option.ask, answer);
+      app.answer(option.ask, answer, withRemark(option));
       return;
     }
     const changed = idle ? Promise.resolve(true) : app.change(option);

@@ -24,7 +24,7 @@ import { FULL, HIDDEN, createMasker } from './mask.js';
 import { readMerged, readMergedBlock, unify } from './merge.js';
 import { areNames, headPeople, isGiven, isSumLabel, sumTail } from './people.js';
 import { compileSteps, fold, lower, rulesFor, typeAfter } from './text.js';
-import { asksForTotals, createTotals, isStillTotal } from './totals.js';
+import { asksForTotals, createTotals, isTotalNow } from './totals.js';
 
 const NO_ROWS = 'Bu seçimle tabloda hiç satır kalmıyor. Koşulları gözden geçirin.';
 
@@ -690,6 +690,7 @@ export async function openTable({ file, delimiter = 'auto', data, sources, addSo
   run.signal?.throwIfAborted();
   settle(table, watchers);
   table.totals = await totals.settle(table, (block) => rowsOfBlock(table, block));
+  table.foundTotals = table.totals;
   return finalize(table);
 }
 
@@ -823,7 +824,7 @@ async function totalsAfter(table, touched) {
   for (const id of touched) {
     if (!id && table.options.hasHeaders) continue;
     const { source, edit } = await sourceRow(table, id);
-    if (isStillTotal(source.map((value, column) => edit?.get(column) ?? value), totals.has(id))) totals.add(id);
+    if (isTotalNow(source.map((value, column) => edit?.get(column) ?? value), source, !!table.foundTotals?.has(id))) totals.add(id);
     else totals.delete(id);
   }
   return totals.size ? totals : undefined;

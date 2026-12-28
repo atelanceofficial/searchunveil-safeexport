@@ -49,6 +49,64 @@ const cases = [
   ['formül', 'Şube;Not;Tutar\nA;x;100\nB;y;200\nToplam;;=TOPLA(C2:C3)\n', [3]],
   ['üstünde tek satır olan sayı', 'Şube;Not;Tutar\nA;x;100\n;;100\n', []],
   ['bakiye sütunu', 'Tarih;Açıklama;Tutar;Bakiye\n01.11.2026;Havale;100;100\n02.11.2026;EFT;200;300\n03.11.2026;;50;350\n', []],
+  ['sıra, boş hücre', 'Sıra;Sınav1;Sınav2;Sınav3\n1;80;70;60\n2;50;60;70\n3;90;;80\n4;60;55;45\n5;77;66;88\n', []],
+  ['okul no', 'Okul No;1. Yazılı;2. Yazılı;Sözlü\n101;80;70;60\n102;50;60;70\n203;90;;80\n104;60;55;45\n', []],
+  ['anket', 'Katılımcı;S1;S2;S3;S4\n1;2;4;5;3\n2;1;3;4;2\n3;3;;5;4\n4;5;4;4;5\n5;2;1;3;3\n', []],
+  ['anket, numarasız', 'S1;S2;S3;S4\n2;4;5;3\n1;3;4;2\n3;;5;4\n5;4;4;5\n2;1;3;3\n5;5;5;5\n', []],
+  ['anket, büyük no', 'Katılımcı No;Soru 1;Soru 2;Soru 3\n1001;2;4;5\n1002;1;3;4\n1003;3;;5\n1004;5;4;4\n1005;2;1;3\n', []],
+  ['oy', 'Sandık;Kayıtlı;Oy;Geçersiz\n1;300;250;5\n2;310;260;\n3;290;200;4\n4;300;220;\n', []],
+  ['sayım', 'Raf;Adet;Fire\n10;5;1\n20;5;2\n30;10;\n40;6;1\n', []],
+  ['yıl', 'Yıl;Adet;İade\n2024;5;1\n2025;5;2\n2026;10;\n', []],
+  ['ay no', 'Ay;Gelir;Gider\n1;100;50\n2;100;40\n3;200;\n4;50;40\n', []],
+  ['hafta', 'Hafta;Ziyaret;Satış;İade\n1;120;12;1\n2;130;15;2\n3;90;9;\n4;140;16;1\n5;150;20;3\n', []],
+  ['hafta, tutan', 'Hafta;Satış;İade;Not\n1;40;4;\n2;50;5;\n3;90;9;\n4;60;6;\n', []],
+  ['sınıf', 'Sınıf;Şube No;Mevcut;Devamsız\n5;1;30;2\n5;2;28;1\n6;1;31;\n6;2;29;3\n', []],
+  ['barkod', 'Barkod;Adet;Raf;Min\n8690000000011;5;1;2\n8690000000028;3;2;2\n8690000000035;8;3;\n8690000000042;4;4;2\n', []],
+  ['sıra ile isimli', 'Sıra;Ad;Not1;Not2\n1;Ece;5;4\n2;Can;3;4\n3;Ali;8;\n', []],
+  ['deney', 'No;P1;P2;P3\n11;2;3;4\n12;1;2;2\n13;4;4;4\n14;3;3;3\n15;10;;5\n16;2;2;2\n17;1;1;1\n', []],
+  ['sayı tablosu, yazısız toplam', 'Ay;Gelir;Gider\n1;100;50\n2;150;40\n3;200;70\n;450;160\n', [4]],
+  ['yıl ve ay, yıl toplamı', 'Yıl;Ay;Tutar\n2025;1;100\n2025;2;250\n2025;;350\n2026;1;400\n2026;2;125\n2026;;525\n', [3, 6]],
+  ['mağaza ve ay, mağaza toplamı', 'Mağaza No;Ay;Tutar\n12;1;100\n12;2;250\n12;;350\n14;1;400\n14;2;125\n14;;525\n;;875\n', [3, 6, 7]],
+  ['ara toplamdan sonra gider', 'Gider;Tutar;Not\nKira;1000;\nPersonel;5000;\nAra Toplam;6000;\nVergi;300;\nYakıt;200;\nGenel Toplam;6500;\n', [3, 6]],
+  ['ara toplamdan sonra tek gider', 'Gider;Tutar;Not\nKira;1000;\nPersonel;5200;\nAra Toplam;6200;\nVergi ödemesi;300;\nGenel Toplam;6500;\n', [3, 5]],
+  ['ara toplamdan sonra tek vergi', 'Gider;Tutar;Not\nKira;1000;\nPersonel;5200;\nAra Toplam;6200;\nDamga Vergisi;300;\nGenel Toplam;6500;\n', [3, 5]],
+  ['bütçe', 'Kalem;Ocak;Şubat;Açıklama\nMaaş;100;110;\nKira;50;50;\nToplam;150;160;\nİndirim Kampanyası;20;30;\nVergi ve Harç;10;10;\nReklam;5;5;\nToplam;35;45;\n', [3, 7]],
+  ['hesap', 'Masraf;Tutar;Tarih\nMutfak;500;01.02.2026\nAra Toplam;500;\nBakiye farkı;40;\nİndirim;-10;\nVergi;60;\nToplam;590;\n', [2, 6]],
+  ['e-fatura', 'Mal Hizmet;Miktar;Birim Fiyat;Tutar\nMasa;2;100;200\nLamba;1;50;50\nMal Hizmet Toplam Tutarı;;;250\nToplam İskonto;;;0\nHesaplanan KDV(%20);;;50\nVergiler Dahil Toplam Tutar;;;300\nÖdenecek Tutar;;;300\n', [3, 4, 5, 6, 7]],
+  ['iki sütunlu fatura', 'Mal Hizmet;Tutar\nMasa;200\nLamba;50\nMal Hizmet Toplam Tutarı;250\nToplam İskonto;10\nHesaplanan KDV(%20);48\nVergiler Dahil Toplam Tutar;288\nÖdenecek Tutar;288\n', [3, 4, 5, 6, 7]],
+  ['matrah', 'Ürün;Adet;Tutar\nMasa;2;200\nLamba;1;50\nMatrah;;250\nKDV;;50\nToplam;;300\n', [3, 4, 5]],
+  ['boşluksuz fatura altı', 'Kalem;Tutar\nMasa;100\nLamba;50\nAra Toplam;150\nKDV;30\nGenel Toplam;180\n', [3, 4, 5]],
+  ['alt alta iki fatura', 'Kalem;Tutar\nMasa;100\nLamba;50\nAra Toplam;150\nKDV;30\nToplam;180\nSilgi;20\nDefter;40\nAra Toplam;60\nKDV;12\nToplam;72\n', [3, 4, 5, 8, 9, 10]],
+  ['altında hazırlayan', 'Kalem;Tutar\nMasa;100\nLamba;50\nAra Toplam;150\nKDV;30\nGenel Toplam;180\nHazırlayan: Pelin;\n', [3, 4, 5]],
+  ['ödeme özeti', 'Kalem;Tutar;Not\nTaksit 1;3000;\nTaksit 2;2000;\nToplam;5000;\nÖdenen;3800;\nKalan;1200;\n', [3, 4, 5]],
+  ['devir', 'Açıklama;Tutar\nKira;5000\nSu;100\nSayfa Toplamı;5100\nDevir;5100\nGaz;300\nGenel Toplam;5400\n', [3, 4, 6]],
+  ['hasar, toplam türü', 'Dosya No;Hasar;Tutar;Not\n101;Kısmi;500;\n102;Toplam;900;\n103;Kısmi;800;\n', []],
+  ['hasar, en altta', 'Dosya No;Hasar;Tutar;Not\n101;Kısmi;500;\n103;Kısmi;800;\n102;Toplam;900;\n', []],
+  ['anket, ortalama yanıtı', 'Kişi No;Memnuniyet;Puan;Yorum\n1;İyi;5;güzel\n2;Kötü;1;pahalı\n3;Ortalama;3;\n', []],
+  ['derece ortalama', 'Öğrenci No;Puan;Derece;Not\n101;50;Zayıf;\n102;60;Ortalama;\n', []],
+  ['numaralı toplam', 'Sıra;Ürün;Adet;Tutar\n1;Masa;2;200\n2;Lamba;1;50\n3;Koltuk;1;500\n4;Toplam;4;750\n', [4]],
+  ['adet önde', 'Adet;Ürün;Tutar\n2;Masa;200\n1;Lamba;50\n3;Toplam;250\n', [3]],
+  ['en üstte', 'Şube;Tutar\nToplam;300\nVan;100\nMuş;200\n', [1]],
+  ['en üstte, boş hücreli', 'Şube;Adet;Tutar;Not\nToplam;3;300;\nVan;1;100;\nMuş;2;200;\n', [1]],
+  ['en üstte, tutmayan', 'Tür;Adet\nToplam;6\nKısmi;5\nYok;7\n', []],
+  ['en üstte ortalama', 'Öğrenci;Not 1;Not 2\nOrtalama;55;75\nAli;50;70\nCan;60;80\n', [1]],
+  ['en üstte hem de altta', 'Şube;Tutar\nToplam;300\nVan;100\nMuş;200\nToplam;300\n', [1, 4]],
+  ['üç katlı', 'Kalem;Tutar\na1;10\na2;25\nMasa Toplam;35\na3;40\na4;55\nSandalye Toplam;95\nVan Toplam;130\nb1;60\nb2;75\nMasa Toplam;135\nb3;80\nb4;95\nSandalye Toplam;175\nMuş Toplam;310\nGenel Toplam;440\n', [3, 6, 7, 10, 13, 14, 15]],
+  ['yuvarlama farkı', 'Ay;Kur Farkı\nOcak;33,33\nŞubat;33,33\nMart;33,33\nNisan;12\nToplam Fark;112\n', [5]],
+  ['ortada Ara Toplam, tutmayan', 'Şube;Tutar\nA;100\nAra Toplam;999\nB;50\n', [2]],
+  ['yuvarlak ortalama', 'Öğrenci;Not\nAli;50\nCan;61\nEce;70\nOrtalama;60,3\nEfe;40\n', [4]],
+  ['defter toplamı', 'Tarih;Açıklama;Borç;Alacak;Bakiye\n01.11.2026;Kira;500;0;-500\n02.11.2026;Satış;0;2000;1500\n30.11.2026;Toplam;500;2000;1500\n', [3]],
+  ['banka', 'Tarih;Açıklama;Borç;Alacak;Bakiye\n;Devreden Bakiye;;;1.000,00\n01.11.2026;Kira;500,00;;500,00\n02.11.2026;Maaş;;2.000,00;2.500,00\n;TOPLAM;500,00;2.000,00;\n;Devir;;;2.500,00\n', [4, 5]],
+  ['Toplam adlı firma', 'Firma;Tutar\nToplam Enerji;300\nVan Gıda;150\nMuş Un;75\n', []],
+  ['ortada Toplam adlı firma', 'Firma;Tutar;Adet\nVan Gıda;150;1\nMuş Un;75;1\nToplam Enerji;300;2\nBitlis Tütün;40;3\n', []],
+  ['yalnız firmalar', 'Firma;Tutar\nToplam Enerji;300\nToplam Lojistik;200\n', []],
+  ['ortalama satırları', 'Şube;Not\nVan;50\nMuş;60\nOrtalama;55\nBitlis;80\n', [3]],
+  ['kısaltma tutmuyor', 'Oyuncak;Adet;Tutar\nTop;5;100\nBebek;2;300\nAraba;1;250\n', []],
+  ['aynı firmanın art arda iki satırı', 'Firma;Tutar\nVan Gıda;150\nToplam Enerji;300\nToplam Enerji;200\nMuş Un;75\n', []],
+  ['yuvarlanmış yüzdeler', 'Yanıt;Pay\nEvet;33,3\nHayır;33,3\nKararsız;33,3\nToplam;100\nKadın;33\nErkek;33\nBelirtmedi;33\nToplam;100\nVan;20\nMuş;80\nToplam;100\n', [4, 8, 11]],
+  ['tek satırlık grubun toplamı', 'Şube;Ürün;Adet;Tutar\nKadıköy;Masa;2;200\nKadıköy;Toplam;2;200\nBornova;Masa;1;100\nBornova;Lamba;1;50\nBornova;Toplam;2;150\n', [2, 5]],
+  ['tutarı üstündekiyle aynı hasar', 'Dosya;Hasar;Tutar\nA1;Kısmi;500\nA2;Toplam;500\nA3;Kısmi;100\n', []],
+  ['ara toplamın altında başlayan grup', 'Gider;Tutar\nKira;1000\nSu;200\nAra Toplam;1200\nStopaj;300\nİndirim;40\nStopaj;60\nToplam;400\nMaaş;500\nYakıt;80\nToplam;580\nGenel Toplam;2180\n', [3, 7, 10, 11]],
 ];
 
 test('toplam satırları tanınır, onlara benzeyen satırlar veri kalır', async () => {
@@ -57,6 +115,19 @@ test('toplam satırları tanınır, onlara benzeyen satırlar veri kalır', asyn
     assert.deepEqual([...(table.totals ?? [])].sort((a, b) => a - b), expected, name);
     assert.equal(table.totalRows, expected.length, name);
   }
+});
+
+test('toplam sözcüğü nasıl yazılırsa yazılsın tanınır, altta da üstte de', async () => {
+  const spellings =
+    'TOPLAM:|T O P L A M|G E N E L  T O P L A M|G.TOPLAM|GENEL TOPLAM (KDV DAHİL)|KDV DAHİL TOPLAM|TOPLAMLAR|Yekûn|TOPLAM TUTAR|Toplam Tutar:|Sum|Total:|TOPL.|GENEL TOP.|Topl|İcmal|İCMAL|Σ|Toplam =|*** TOPLAM ***|TOPLAM TL|Toplam (KDV Hariç)|Sayfa Toplamı|Dönem Toplamı|Gün Sonu Toplamı|ŞUBE TOPLAMI|ARATOPLAM|GenelToplam|Toplam 3 kalem';
+  const rows = 'Masa;2;200\nLamba;1;50\nKoltuk;1;500\n';
+  for (const word of spellings.split('|'))
+    for (const [text, id] of [
+      [`${rows}${word};4;750\n`, 4],
+      [`${rows}${word};;750\n`, 4],
+      [`${word};4;750\n${rows}`, 1],
+    ])
+      assert.deepEqual([...((await openTable({ file: file(`Ürün;Adet;Tutar\n${text}`) })).totals ?? [])], [id], `${word} (${id})`);
 });
 
 const SHOPS = 'Şube;Adet;Tutar\nKadıköy;10;1.000,00 TL\nBornova;20;2.000,00 TL\nGENEL TOPLAM;30;3.000,00 TL\n';
@@ -101,6 +172,14 @@ test('elle yazılan satır toplam olur ya da olmaktan çıkar', async () => {
   assert.deepEqual([...(await edit(2, 'Ara toplam')).totals], [3, 2]);
   const amount = await reviseTable({ table, changes: [{ id: 3, column: 2, value: '5.000,00 TL' }] });
   assert.deepEqual([...amount.totals], [3]);
+  const back = await reviseTable({ table: shop, changes: [{ id: 3, column: 0, value: 'GENEL TOPLAM' }] });
+  assert.deepEqual([...back.totals], [3]);
+  // Correcting an amount does not turn a claim into a total.
+  for (const text of ['Dosya No;Hasar;Tutar\n101;Kısmi;500\n102;Toplam;900\n103;Kısmi;800\n', 'Hasar;Not;Tutar\nKısmi;;500\nToplam;yandı;900\nYok;;800\n', 'İstasyon;Litre;Tutar\nOpet;10;400\nTotal;20;900\nShell;30;1300\n']) {
+    const claims = await open(text);
+    assert.equal(claims.totals, undefined, text);
+    assert.equal((await reviseTable({ table: claims, changes: [{ id: 2, column: 2, value: '950' }] })).totals, undefined, text);
+  }
 });
 
 test('birleşen dosyaların her birinin toplamı ayrı ayrı tanınır', async () => {

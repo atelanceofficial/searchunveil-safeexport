@@ -1,0 +1,995 @@
+/* Tablet, phone and low windows. The body becomes a picture above the table; as soon as somebody reads on, the
+   table slides over it. Everything beside the table comes from the bottom or from the right. */
+@media (max-width: 1239px), (max-height: 599px) {
+  body {
+    /* A notch at the side takes the same room on both, so that everything keeps its common edges. */
+    --edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --table: calc(100% - 2 * var(--edge));
+    --row: 40px;
+    /* How far the table stands below the command while the picture is in sight. */
+    --hero: clamp(92px, 100dvh - 524px, 144px);
+    --drop: var(--hero);
+    /* What stands to the right of the file name: the choice of view, undo and redo. */
+    --beside: 304px;
+  }
+  body.deep {
+    --drop: 0px;
+  }
+  .long,
+  kbd,
+  #threads,
+  #expand,
+  #history,
+  .track,
+  .export-parts {
+    display: none;
+  }
+  .modal .export-parts,
+  .tools .short {
+    display: block;
+  }
+
+  .top {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 0 calc(var(--edge) - 8px) 0 var(--edge);
+  }
+  .top > * {
+    position: static;
+    height: 44px;
+  }
+  .brand {
+    margin-right: auto;
+  }
+  .top-files,
+  .top-end {
+    gap: 24px;
+  }
+  .top :is(.text-button, .icon-button) {
+    height: 44px;
+  }
+  .top .icon-button {
+    width: 44px;
+  }
+
+  #body {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: calc(var(--hero) + 184px);
+    transition: opacity var(--calm);
+  }
+  .deep #body,
+  .commanding #body {
+    opacity: 0;
+  }
+
+  #main {
+    top: 64px;
+    bottom: 80px;
+  }
+  .command {
+    height: 76px;
+    z-index: 2;
+  }
+  .command-line,
+  #command-input {
+    height: 44px;
+  }
+  #command-input {
+    font: 380 28px/44px var(--font);
+  }
+  .command-line::before {
+    left: -8px;
+    top: 8px;
+    height: 28px;
+  }
+  .command-hints {
+    margin: 0;
+    gap: 24px;
+    max-width: calc(100% - 290px);
+  }
+  /* Words that stand before the picture stay readable. */
+  .command-hints .text-button,
+  .status-text {
+    text-shadow:
+      0 0 3px var(--field),
+      0 0 10px var(--field);
+  }
+  .command-list,
+  .command-none {
+    left: -12px;
+    right: -12px;
+    top: 48px;
+    border-radius: 12px;
+    box-shadow: 0 0 20px 14px var(--field);
+    clip-path: inset(0 -40px -40px);
+  }
+  .command-option {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .under-command,
+  .table,
+  .text-view {
+    transform: translateY(var(--drop));
+    transition:
+      transform 360ms var(--ease),
+      opacity var(--quick);
+  }
+  .identity {
+    flex-wrap: wrap;
+    align-content: center;
+    height: 44px;
+    margin-top: 8px;
+    padding-right: var(--beside);
+  }
+  #file-name {
+    max-width: 100%;
+  }
+  #file-name button {
+    height: 24px;
+  }
+  #file-name button::before {
+    content: '';
+    position: absolute;
+    inset: -4px -8px -20px;
+  }
+  #file-facts {
+    width: 100%;
+    margin: 0;
+    font: 400 13px/20px var(--font);
+    /* What does not fit moves to a second line that nobody sees, instead of being cut in half. */
+    flex-wrap: wrap;
+    height: 20px;
+    overflow: hidden;
+  }
+  #view-choice {
+    position: absolute;
+    right: 112px;
+    top: 14px;
+  }
+  .tools {
+    height: 44px;
+    margin: 4px 0;
+  }
+  .tools .text-button,
+  .find .icon-button {
+    height: 44px;
+  }
+  .find .icon-button {
+    width: 44px;
+  }
+  .find:not(.on),
+  #find-close {
+    margin-right: -12px;
+  }
+  .find.on {
+    min-width: 0;
+    margin-right: 0;
+  }
+  #find-input {
+    height: 44px;
+  }
+
+  .grid {
+    right: 0;
+  }
+  .rail {
+    right: -11px;
+    top: 48px;
+  }
+  .rail-ticks {
+    width: 3px;
+  }
+  .rail-thumb {
+    display: none;
+  }
+  .cell .mask::before {
+    inset: -12px -12px;
+  }
+
+  .status {
+    left: var(--edge);
+    right: var(--edge);
+    top: calc(56px + var(--hero));
+    bottom: auto;
+    height: 0;
+    display: block;
+  }
+  /* Stands on its lower edge here too. */
+  .status-text {
+    position: absolute;
+    left: 0;
+    bottom: -70px;
+    max-width: calc(100% - 140px);
+    transition: opacity var(--quick);
+  }
+  .status-text h2 {
+    -webkit-line-clamp: 1;
+  }
+  .status-text h2 {
+    font-size: 19px;
+    line-height: 24px;
+  }
+  .status-text p {
+    min-height: 18px;
+    margin-top: 2px;
+    font: var(--t-13);
+    text-wrap: balance;
+  }
+  .status-acts {
+    margin-top: 6px;
+  }
+  .status-acts .link {
+    position: relative;
+  }
+  .status-acts .link::before {
+    content: '';
+    position: absolute;
+    inset: -12px -10px;
+  }
+  .export-summary {
+    position: relative;
+  }
+  .command-hints .text-button::after,
+  .export-summary::before {
+    content: '';
+    position: absolute;
+    inset: -6px -8px;
+  }
+  .deep .status-text,
+  .commanding .status {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .history {
+    position: absolute;
+    right: -12px;
+    top: 92px;
+    min-width: 0;
+    height: auto;
+    transform: translateY(calc(var(--drop) - var(--hero)));
+    transition: transform 360ms var(--ease);
+  }
+  .history-line {
+    height: 44px;
+    margin: 0;
+  }
+  .history-line .icon-button,
+  .history-line .icon-button:first-of-type {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  .export {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(80px + env(safe-area-inset-bottom));
+    padding: 12px var(--edge) calc(20px + env(safe-area-inset-bottom));
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(transparent, var(--field) 14%);
+  }
+  .export-summary {
+    display: block;
+    min-width: 0;
+    margin-right: auto;
+    padding-right: 8px;
+  }
+  .export-summary b {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 520;
+  }
+  .export-summary b span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .export-summary .icon {
+    flex: none;
+    color: var(--text-3);
+  }
+  .export-summary small {
+    display: block;
+    color: var(--text-2);
+  }
+  .export-end {
+    height: 48px;
+  }
+
+  /* The output settings, one below the other */
+  .modal .export-part + .export-part {
+    margin-top: 20px;
+  }
+  .modal .export-value,
+  .modal .export-marks,
+  .modal .export-value .choice {
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    height: auto;
+    min-height: 40px;
+    margin-top: 0;
+  }
+  .modal .export-value .choice button,
+  .modal .more,
+  .modal .mark {
+    height: 40px;
+  }
+  .modal .export-name,
+  .modal .export-name input {
+    height: 36px;
+  }
+  .modal .export-name input {
+    max-width: min(360px, calc(100vw - 144px));
+  }
+
+  .toasts {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    width: 100%;
+  }
+
+  .panel[hidden] {
+    transform: translateX(100%);
+    pointer-events: none;
+  }
+  .panel {
+    left: auto;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 15;
+    transition:
+      transform 200ms cubic-bezier(0.4, 0, 1, 1),
+      display 200ms allow-discrete;
+    width: min(calc(440px + env(safe-area-inset-right)), 100%);
+    padding: 32px calc(32px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) 32px;
+    background: var(--raised);
+    box-shadow:
+      0 0 0 1px var(--line),
+      var(--lift);
+    animation: drawer-in 320ms var(--ease);
+  }
+  .panel-scrim {
+    display: block;
+  }
+  .panel-head {
+    min-height: 0;
+    padding-right: 48px;
+    margin-bottom: 24px;
+  }
+  .panel-close {
+    right: calc(24px + env(safe-area-inset-right));
+    top: 32px;
+    width: 44px;
+    height: 44px;
+    margin: -4px;
+  }
+  @keyframes drawer-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/* A tall tablet has room for the whole body. */
+@media (min-width: 768px) and (max-width: 1239px) and (min-height: 1000px) {
+  body {
+    --hero: 280px;
+  }
+  .command-hints {
+    max-width: calc(100% - 400px);
+  }
+}
+
+/* Without room for them, these move into the menu of the file. */
+@media (max-width: 767px), (max-height: 599px) and (max-width: 1023px) {
+  .top {
+    gap: 12px;
+  }
+  .top-end {
+    gap: 0;
+  }
+  #paste,
+  #privacy,
+  #help,
+  #view-choice {
+    display: none;
+  }
+  body {
+    --beside: 104px;
+  }
+  .top-end .icon-button {
+    margin: 0;
+  }
+}
+
+/* A narrow list of commands: what it does above, what comes of it below. */
+@media (max-width: 1239px), (max-height: 599px) and (max-width: 1023px) {
+  .command-option {
+    align-content: center;
+    gap: 16px;
+    min-height: 52px;
+  }
+  .command-option .words {
+    flex-direction: column;
+  }
+  .command-option .what {
+    font-size: 15px;
+  }
+  .command-option .outcome {
+    font: var(--t-13);
+  }
+  .command-option .press {
+    align-self: center;
+    width: auto;
+  }
+}
+
+/* A low window keeps only what the work needs: the command moves up beside the name of the app, and the file shares
+   one line with its tools. */
+@media (max-height: 599px) and (min-width: 560px) {
+  body {
+    --hero: 0px;
+    --beside: 0px;
+  }
+  #body,
+  .status-text,
+  .command-hints {
+    display: none;
+  }
+  #main {
+    bottom: 68px;
+  }
+  .command {
+    position: absolute;
+    left: 140px;
+    right: 180px;
+    top: -54px;
+    height: 44px;
+  }
+  .command-line,
+  #command-input {
+    height: 44px;
+  }
+  #command-input {
+    font: 400 20px/44px var(--font);
+  }
+  .command-line::before {
+    top: 12px;
+    height: 20px;
+  }
+  .command-list,
+  .command-none {
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--raised);
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 1px var(--line),
+      var(--lift);
+    clip-path: none;
+  }
+  .command-none {
+    padding: 14px 16px;
+  }
+  .commanding .under-command {
+    opacity: 1;
+    visibility: visible;
+  }
+  .under-command {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding-right: 96px;
+  }
+  .identity {
+    margin: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  #file-facts {
+    display: none;
+  }
+  #file-name button {
+    height: 44px;
+  }
+  .tools {
+    flex: 1;
+  }
+  .status {
+    top: 64px;
+  }
+  .history {
+    top: 4px;
+  }
+  .export {
+    height: calc(68px + env(safe-area-inset-bottom));
+    padding: 10px var(--edge) calc(10px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 599px) and (min-width: 640px) {
+  .modal .export-parts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 32px;
+  }
+  .modal .export-name {
+    min-width: 0;
+  }
+  .modal .export-part + .export-part {
+    margin-top: 0;
+  }
+}
+@media (max-height: 599px) and (min-width: 1024px) {
+  .command {
+    right: 460px;
+  }
+  #view-choice {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  /* One suggestion, and only as wide as the picture leaves room. */
+  .command-hints {
+    max-width: calc(100% - 184px);
+    overflow: visible;
+  }
+  .export-end .solid-button {
+    min-width: 124px;
+    width: 124px;
+  }
+  /* Smaller letters would make a phone zoom in as soon as somebody writes. */
+  .input,
+  .paste,
+  .select select,
+  .column-name,
+  #find-input,
+  .export-name :is(input, span),
+  .editor {
+    font-size: 16px;
+  }
+
+  .tools {
+    justify-content: space-between;
+    gap: 12px;
+  }
+  @media (max-width: 359px) {
+    /* The last word of "Açık veri bulunmadı" is the one that counts. */
+    .status-text {
+      max-width: calc(100% - 112px);
+    }
+    .tools {
+      gap: 4px;
+    }
+    .tools .text-button {
+      font-size: 13px;
+    }
+    .tools .full {
+      display: none;
+    }
+    .tools .brief {
+      display: inline;
+    }
+  }
+  .find:not(.on) {
+    margin-left: -12px;
+  }
+  .find-count {
+    margin: 0 4px;
+  }
+  .find.on {
+    gap: 0;
+  }
+  .find.on #find-settings {
+    margin-right: -4px;
+  }
+  .find .take {
+    margin: 0;
+    width: 40px;
+    justify-content: center;
+  }
+  .find .take span {
+    display: none;
+  }
+
+  .modal,
+  .modal.wide,
+  .modal.small,
+  .modal.guide,
+  .modal.export-sheet {
+    top: auto;
+    width: 100%;
+    max-height: calc(100dvh - 40px);
+    margin: 0;
+    border-radius: 24px 24px 0 0;
+  }
+  .modal:not([open]) {
+    opacity: 1;
+    transform: translateY(100%);
+    transition:
+      transform 200ms cubic-bezier(0.4, 0, 1, 1),
+      display 200ms allow-discrete,
+      overlay 200ms allow-discrete;
+  }
+  .modal[open] {
+    animation-name: sheet-in;
+    animation-duration: 320ms;
+  }
+  .modal-head {
+    padding: 24px 20px 0;
+  }
+  .modal-head h2,
+  .panel-head h2 {
+    font: 420 24px/32px var(--font);
+  }
+  .modal-head .icon-button {
+    width: 44px;
+    height: 44px;
+    margin: -6px -12px 0 0;
+  }
+  .modal-body {
+    padding: 12px 20px 24px;
+  }
+  .modal-foot {
+    padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal-foot:empty,
+  .modal-foot[hidden] + * {
+    padding: 0;
+  }
+  .modal-foot > .solid-button {
+    flex: 1;
+  }
+
+  .popover,
+  .popover.menu,
+  .popover.formats,
+  .popover.guard,
+  .popover.column-popover {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 40px);
+    padding: 28px 20px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    animation: sheet-in 280ms var(--ease);
+  }
+  .popover.menu,
+  .popover.formats {
+    padding: 24px 10px calc(12px + env(safe-area-inset-bottom));
+  }
+  .menu-item {
+    min-height: 48px;
+  }
+
+  .panel {
+    left: 0;
+    right: 0;
+    top: auto;
+    width: 100%;
+    height: min(640px, calc(100dvh - 56px));
+    padding: 24px 20px calc(8px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    animation: sheet-in 320ms var(--ease);
+  }
+  .panel[hidden] {
+    transform: translateY(100%);
+  }
+  .panel-grip {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 72px;
+    top: 0;
+    height: 72px;
+    touch-action: none;
+  }
+  .panel-grip::before {
+    content: '';
+    position: absolute;
+    left: calc(50vw - 18px);
+    top: 8px;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .popover > .panel-grip {
+    right: 0;
+    height: 24px;
+  }
+  .popover-scrim {
+    display: block;
+  }
+  .panel-close {
+    right: 12px;
+    top: 22px;
+  }
+  .panel-head {
+    margin-bottom: 16px;
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  .landmarks {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .column-shape svg {
+    width: 100%;
+  }
+  .pill,
+  .tops button {
+    height: 44px;
+  }
+  .filter-form :is(select, .input),
+  .filter-form .icon-button {
+    height: 44px;
+  }
+  .filter-form {
+    grid-template-columns: 1fr 1fr 44px;
+  }
+  .filter-form .icon-button {
+    width: 44px;
+  }
+  .applied {
+    min-height: 40px;
+  }
+  .column-part .choice button {
+    height: 40px;
+  }
+  .keys {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .digest {
+    grid-template-columns: repeat(2, auto);
+    justify-content: space-around;
+  }
+  .lines.files > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lines.files .select {
+    grid-row: 2;
+    justify-self: start;
+  }
+  .lines.files .row-buttons {
+    grid-area: 1 / 2;
+  }
+  .record > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-height: 0;
+  }
+  .record dt {
+    font: var(--t-13);
+  }
+  /* The line above a value is all button. */
+  .record dt button::before {
+    inset: -10px -8px -2px;
+  }
+  .record dd {
+    font: 400 16px/24px var(--font);
+  }
+  .record .icon-button {
+    width: 44px;
+    height: 44px;
+    margin: -10px -12px -10px 0;
+  }
+}
+
+.text-back,
+.take .icon {
+  display: none;
+}
+/* The way back to the table, wherever there is no room for the choice of the two views. */
+@media (max-width: 767px), (max-height: 599px) {
+  .text-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text);
+  }
+  .text-tools {
+    gap: 16px;
+  }
+}
+@media (max-width: 767px) {
+  /* The title of the format would repeat what the button of the export says right below. */
+  .text-tools {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 44px;
+  }
+  .text-kind:not(.cut),
+  .text-all {
+    display: none;
+  }
+  .take .icon {
+    display: block;
+  }
+  .find .take {
+    display: grid;
+    place-items: center;
+    height: 44px;
+  }
+  .find .take[hidden] {
+    display: none;
+  }
+}
+
+/* With the keyboard of the device open there is only room for what is being written. */
+@media (max-width: 1239px) and (max-height: 479px) {
+  body:has(:is(input:not([type='checkbox'], [type='range']), textarea):focus) .export {
+    display: none;
+  }
+}
+
+/* Without a file the picture has nothing to show and leaves its room to the invitation. */
+@media (max-width: 1239px), (max-height: 599px) {
+  body.empty {
+    --hero: clamp(0px, 100dvh - 600px, 144px);
+  }
+  .grid-empty {
+    top: 44px;
+  }
+  .grid.bare ~ .grid-empty {
+    top: 12px;
+  }
+}
+
+/* Two lines per row wherever the table is narrower than its columns deserve. */
+.grid.list {
+  --row: 56px;
+  overflow-x: hidden;
+}
+.grid.list .grid-head,
+.grid.list .grid-row {
+  display: grid;
+  grid-template-columns: var(--numbers) var(--second) minmax(0, 1fr) var(--number-1) var(--number-2);
+}
+.grid.list .grid-head {
+  height: 28px;
+  align-items: center;
+}
+.grid.list .grid-row {
+  grid-template-rows: 28px 20px;
+  align-content: center;
+  line-height: 22px;
+}
+.grid.list .head-cell,
+.grid.list .cell {
+  padding: 0;
+}
+.grid.list .head-cell {
+  position: static;
+  background: none;
+}
+.grid.list .cell-gap,
+.grid.list .cell .bar,
+.grid.list .head-chart,
+.grid.list .head-cell:not([aria-sort]) small,
+.grid.list .cell.hovered::before {
+  display: none;
+}
+.grid.list .head-name {
+  color: var(--text-3);
+  font: var(--t-12);
+}
+.grid.list .head-button {
+  height: 28px;
+  align-items: center;
+}
+.grid.list .head-button::before {
+  inset: 0 -6px;
+}
+.grid.list .head-button::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+.grid.list .cell.number {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.grid.list .at-title {
+  grid-area: 1 / 2 / 2 / 4;
+}
+.grid.list :is(.at-number-1, .at-number-2) {
+  padding-left: 12px;
+}
+.grid.list .at-number-1 {
+  grid-area: 1 / 4;
+}
+.grid.list .at-number-2 {
+  grid-area: 1 / 5;
+}
+.grid.list .at-second {
+  grid-area: 2 / 2;
+}
+.grid.list .at-note {
+  grid-area: 2 / 3 / 3 / 6;
+}
+.grid.list .at-note-wide {
+  grid-area: 2 / 2 / 3 / 6;
+}
+.grid.list .cell {
+  min-width: 0;
+  overflow: hidden;
+}
+.grid.list .cell:is(.at-second, .at-note, .at-note-wide) {
+  font: var(--t-13);
+}
+.grid.list .cell.at-second {
+  padding-right: 12px;
+}
+.grid.list .cell.at-title .value {
+  font-size: 15px;
+}
+.grid.list .cell.at-title:not(.open) .value {
+  color: var(--text);
+  font-weight: 520;
+}
+.grid.list .cell:is(.at-second, .at-note, .at-note-wide):not(.open) .value {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.grid.list .cell .mask {
+  position: static;
+}
+.grid.list .cell .mask::before {
+  inset: 12px -12px -12px 70%;
+}
+.grid.list .cell.at-title .mask::before {
+  inset: 0 0 24px 80%;
+}
+.grid.list .cell .value ~ .tag {
+  margin-left: auto;
+}
+/* The row is what somebody looks at here; the keyboard also has a place inside it. */
+.grid.list .grid-row.current {
+  border-bottom-color: var(--text);
+  box-shadow: inset 0 -1px var(--text);
+  background: linear-gradient(transparent, var(--hover));
+}
+.grid.list .grid-row.current::after {
+  display: none;
+}
+.grid.list .grid-row.current .cell.number {
+  color: var(--text);
+  font-weight: 620;
+}
+.grid.list .cell.active {
+  box-shadow: none;
+}
+.grid.list:focus-visible .cell.active {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* The list takes the focus after a command, so that the keyboard on the screen goes away. A finger needs no frame. */
+@media (hover: none) {
+  .grid.list:focus-visible {
+    outline-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .under-command,
+  .table,
+  .text-view,
+  .history {
+    transition: none;
+  }
+}

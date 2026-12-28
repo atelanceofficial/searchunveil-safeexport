@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<!-- policy -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no,email=no,address=no,date=no">
+<meta name="theme-color" content="#07090b">
+<meta name="description" content="Tablonuzu cihazınızda açar, kişisel verileri maskeler, formülleri etkisiz yapar ve paylaşacağınız kopyayı hazırlar. Hiçbir veri yüklenmez.">
+<title>Nihandar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%230b0e10'/%3E%3Cpath fill='%23f3f5f6' d='M3 3h5c2.9 0 5 2.1 5 5s-2.1 5-5 5H3ZM5 4v8h2.8c1.9 0 3.2-1.6 3.2-4s-1.3-4-3.2-4ZM6.5 8a1.5 1.5 0 1 1 3 0a1.5 1.5 0 1 1 -3 0Z'/%3E%3C/svg%3E">
+<!-- style -->
+<!-- boot -->
+</head>
+<body class="starting">
+<a class="skip" href="#grid">Tabloya geç</a>
+<canvas id="body" aria-hidden="true"></canvas>
+<svg id="threads" aria-hidden="true"></svg>
+
+<header class="top">
+  <div class="brand">
+    <svg role="img" aria-label="Nihandar" viewBox="0 0 126 16" width="126" height="16"><path d="M0 0H2.91L11 14.24V0H12V16H9.09L1 1.76V16H0ZM19 0H21.5V16H19ZM28 0H29V8H36.5V0H39V16H36.5V9H29V16H28ZM48.76 0H51.46L57 16H54.3L52.57 11H46.56L45.07 16H44ZM49.34 1.66L46.86 10H52.22ZM62 0H64.91L73 14.24V0H74V16H71.09L63 1.76V16H62ZM81 0H85.08C89.63 0 93 3.4 93 8C93 12.6 89.63 16 85.08 16H81ZM83.5 15H85.33C88.22 15 90.35 12.03 90.35 8C90.35 3.97 88.22 1 85.33 1H83.5ZM100.76 0H103.46L109 16H106.3L104.57 11H98.56L97.07 16H96ZM101.34 1.66L98.86 10H104.22ZM114 0H118.49C122.06 0 124.69 1.91 124.69 4.5C124.69 6.21 123.54 7.63 121.73 8.39L125.98 16H122.75L118.84 9H116.5V16H114ZM116.5 8H118.49C120.58 8 122.12 6.51 122.12 4.5C122.12 2.49 120.58 1 118.49 1H116.5Z"/><g class="brand-way"><circle class="brand-dot" cx="87" cy="8" r="1.6"/></g></svg>
+    <i>By Atelance</i>
+  </div>
+  <nav class="top-files" aria-label="Dosya">
+    <button type="button" id="open-file" class="text-button strong"></button>
+    <button type="button" id="paste" class="text-button"></button>
+  </nav>
+  <div class="top-end">
+    <button type="button" id="privacy" class="text-button privacy" aria-haspopup="dialog"></button>
+    <button type="button" id="help" class="text-button"></button>
+    <button type="button" id="theme" class="icon-button"></button>
+  </div>
+  <input type="file" id="file-input" multiple hidden>
+</header>
+
+<main id="main">
+  <form class="command" id="command" role="search" aria-label="Komut">
+    <div class="command-line">
+      <label class="sr-only" for="command-input">Yapmak istediğinizi yazın</label>
+      <input id="command-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Ne yapılsın?" role="combobox" aria-expanded="false" aria-controls="command-list" aria-autocomplete="list" maxlength="300">
+      <kbd id="command-key"></kbd>
+    </div>
+    <div class="command-hints" id="command-hints"></div>
+    <div class="command-list" id="command-list" role="listbox" aria-label="Öneriler" hidden></div>
+    <p class="command-none" id="command-none" hidden><span></span> <button type="button" class="link"></button></p>
+    <p class="sr-only" id="command-status" role="status"></p>
+  </form>
+
+  <div class="under-command">
+    <section class="identity" aria-label="Açık dosya">
+      <h1 id="file-name"></h1>
+      <p id="file-facts"></p>
+      <div id="view-choice"></div>
+    </section>
+    <div class="tools" role="toolbar" aria-label="Veri araçları">
+      <button type="button" id="audit" class="text-button"></button>
+      <button type="button" id="columns" class="text-button"></button>
+      <button type="button" id="merge" class="text-button"></button>
+      <button type="button" id="recipes" class="text-button"></button>
+      <div class="find" id="find">
+        <span class="find-count" id="find-count" role="status"></span>
+        <input id="find-input" type="search" autocomplete="off" spellcheck="false" placeholder="Tabloda ara" aria-label="Tabloda ara" enterkeyhint="search">
+      </div>
+    </div>
+  </div>
+
+  <div class="table" id="table">
+    <div class="grid" id="grid" role="grid" tabindex="0" aria-label="Tablo"></div>
+    <div class="rail" id="rail" aria-hidden="true"></div>
+    <div class="grid-empty" id="grid-empty" hidden></div>
+  </div>
+  <section class="text-view" id="text-view" aria-label="Çıktı önizleme" hidden></section>
+</main>
+
+<aside class="status" id="status" aria-label="Durum"></aside>
+<aside class="panel" id="panel" hidden></aside>
+
+<footer class="export" id="export" aria-label="Çıktı"></footer>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" aria-hidden="true"></div>
+<div class="drop" id="drop" hidden><p>Bırakın, burada açılsın</p></div>
+<noscript><p class="no-script">Nihandar’ın çalışması için JavaScript gerekir. Dosyanız yine de bu cihazdan çıkmaz.</p></noscript>
+<!-- app -->
+<!-- readers -->
+</body>
+</html>

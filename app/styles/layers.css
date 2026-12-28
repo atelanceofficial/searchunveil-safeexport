@@ -1,0 +1,495 @@
+/* Panel: works beside the table, so every change is seen where it happens. */
+.panel {
+  position: absolute;
+  left: calc(var(--edge) + var(--table) + 40px);
+  right: 40px;
+  top: 88px;
+  bottom: 104px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  animation: panel-in var(--calm) var(--ease);
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.panel-head {
+  flex: none;
+  min-height: 144px;
+  padding-right: 232px;
+}
+.panel-head h2 {
+  font: var(--t-28);
+  letter-spacing: -0.022em;
+  overflow-wrap: anywhere;
+}
+/* The title takes the focus so that it is read out; it is not something to press. */
+.panel-head h2:focus-visible {
+  outline: 2px solid transparent;
+}
+.panel-head p {
+  margin-top: 8px;
+  color: var(--text-2);
+  max-width: 44ch;
+}
+.panel-close {
+  position: absolute;
+  right: -8px;
+  top: 0;
+  z-index: 2;
+}
+/* On a large screen a name and what is decided about it stay close enough to read as one line. */
+.panel-body,
+.panel-foot {
+  max-width: 720px;
+}
+.panel-body {
+  /* The short form would start from nothing in Safari, wherever the height depends on the content. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -16px 0 -4px;
+  padding: 0 16px 24px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.panel-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 48px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.panel h3 {
+  margin: 24px 0 4px;
+  color: var(--text-3);
+  font: var(--t-13);
+}
+.panel h3:first-child {
+  margin-top: 0;
+}
+
+/* Lines with a name on the left and a decision on the right. */
+.lines > li,
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 20px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lines .name {
+  min-width: 0;
+}
+.lines .name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lines .name small {
+  display: block;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lines .count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.lines .count.open {
+  color: var(--ember);
+  font-weight: 560;
+}
+.quiet-note {
+  color: var(--text-3);
+  font: var(--t-13);
+  max-width: 60ch;
+}
+.quiet-note + .quiet-note {
+  margin-top: 8px;
+}
+
+/* Popover: belongs to the thing it opened from. */
+.popover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  width: 336px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--raised);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift);
+  transform-origin: var(--origin, 24px 0);
+  animation: pop-in var(--quick) var(--ease);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+/* What opens upwards throws its shadow upwards too, away from the button below it. */
+.popover.above {
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift-up);
+}
+.popover-scrim {
+  display: none;
+}
+.popover.menu {
+  width: 264px;
+  padding: 6px;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.menu-item .icon {
+  color: var(--text-3);
+}
+.menu-item small {
+  display: block;
+  color: var(--text-3);
+}
+.menu-item[aria-checked='true'] {
+  font-weight: 520;
+}
+.menu-item > .icon:last-child {
+  margin-left: auto;
+  color: var(--text);
+}
+.menu-item:focus-visible {
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+.menu-item:disabled {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .menu-item:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+.menu-line {
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--line);
+}
+
+/* Dialog */
+dialog {
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+}
+/* Centred by its margins: a transform would hold every popover inside it captive. */
+.modal {
+  position: fixed;
+  inset: 0;
+  width: min(640px, calc(100vw - 48px));
+  height: fit-content;
+  max-height: calc(100dvh - 64px);
+  margin: auto;
+  background: var(--raised);
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift);
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    opacity 140ms,
+    display 140ms allow-discrete,
+    overlay 140ms allow-discrete;
+}
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  animation: modal-in 220ms var(--ease);
+}
+.modal.wide {
+  width: min(880px, calc(100vw - 48px));
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.modal::backdrop {
+  background: var(--shade);
+  opacity: 0;
+  transition:
+    opacity 200ms,
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.modal[open]::backdrop {
+  opacity: 1;
+  animation: fade-in 220ms;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.modal-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px 32px 0;
+}
+.modal-head h2 {
+  font: var(--t-28);
+  letter-spacing: -0.022em;
+}
+.modal-head .icon-button {
+  margin: 0 -8px 0 0;
+}
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 32px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.modal-body > * + * {
+  margin-top: 20px;
+}
+.modal-body > [hidden]:first-child + * {
+  margin-top: 0;
+}
+.modal-body > p {
+  color: var(--text-2);
+  max-width: 62ch;
+}
+.modal-body > p.issue {
+  color: var(--ember);
+}
+.modal-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 16px 32px 28px;
+}
+.modal-foot .solid-button {
+  height: 44px;
+  min-width: 128px;
+}
+.modal-foot .left {
+  margin-right: auto;
+}
+.issue {
+  color: var(--ember);
+}
+
+.tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  max-width: 320px;
+  padding: 8px 12px;
+  background: var(--raised);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font: var(--t-13);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.tip.on {
+  opacity: 1;
+}
+.tip b {
+  display: block;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 104px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Beside a wide table a note stands in the other column, above the status, and never on the cells it speaks of. */
+@media (min-width: 1240px) and (min-height: 600px) {
+  body:not(.expanded) > .toasts {
+    left: calc(var(--edge) + var(--table) + 40px);
+    right: 40px;
+    bottom: 232px;
+    justify-items: start;
+    transform: none;
+  }
+}
+.modal > .toasts {
+  bottom: 32px;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(560px, calc(100vw - 32px));
+  min-height: 44px;
+  padding: 10px 18px;
+  background: var(--text);
+  color: var(--field);
+  border-radius: 22px;
+  pointer-events: auto;
+  animation: toast-in 220ms var(--ease);
+  transition:
+    opacity var(--quick),
+    transform var(--quick);
+}
+.toast.gone {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.toast button {
+  color: inherit;
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  white-space: nowrap;
+}
+.toast button:focus-visible {
+  outline-color: var(--field);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.busy {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  width: 100%;
+  height: 100%;
+  background: var(--field);
+}
+.busy[open] {
+  display: grid;
+  place-content: center;
+  animation: fade-in 200ms;
+}
+.busy::backdrop {
+  background: none;
+}
+.busy-box {
+  width: min(480px, calc(100vw - 48px));
+}
+.busy h2 {
+  font: var(--t-28);
+  letter-spacing: -0.022em;
+}
+.busy p {
+  margin-top: 8px;
+  color: var(--text-2);
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.busy-line {
+  height: 2px;
+  margin-top: 24px;
+  background: var(--line);
+  overflow: hidden;
+}
+.busy-line i {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 200ms linear;
+}
+.busy .line-button {
+  margin-top: 24px;
+}
+
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--field) 88%, transparent);
+  pointer-events: none;
+  animation: fade-in 120ms;
+}
+.drop::before {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 24px;
+}
+.drop p {
+  font: var(--t-36);
+  letter-spacing: -0.026em;
+}
+
+/* The other theme opens from the button that was pressed. */
+::view-transition-old(root) {
+  animation: none;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: theme-in 520ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes theme-in {
+  from {
+    clip-path: circle(0 at var(--from, 50% 0));
+  }
+  to {
+    clip-path: circle(142vmax at var(--from, 50% 0));
+  }
+}

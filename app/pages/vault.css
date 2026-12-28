@@ -1,0 +1,185 @@
+@import './common.css';
+
+.stage {
+  align-items: center;
+}
+.words {
+  padding: 24px 0;
+}
+.note {
+  max-width: 480px;
+  margin-top: 32px;
+}
+.note p {
+  margin-top: 4px;
+  white-space: pre-line;
+}
+#form,
+#unopened {
+  margin-top: 32px;
+}
+label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-3);
+  font: var(--t-13);
+}
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.password {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 400px;
+}
+.password input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 88px 0 16px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  outline: 0;
+}
+.password input:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.password button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--text-2);
+  font: var(--t-14);
+}
+.password button:focus-visible {
+  outline-offset: -4px;
+}
+.password button:hover {
+  color: var(--text);
+}
+.message {
+  min-height: 40px;
+  margin-top: 10px;
+  color: var(--text-2);
+  font: var(--t-14);
+}
+.message.wrong,
+.check .wrong {
+  color: var(--ember);
+}
+[aria-busy='true'] .solid-button {
+  opacity: 0.45;
+}
+
+.opened {
+  animation: arrive var(--calm) var(--ease);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.opened h1 {
+  font: var(--t-28);
+  letter-spacing: -0.022em;
+}
+h1:focus {
+  outline: 0;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 24px;
+}
+#preview {
+  margin-top: 40px;
+}
+.scroller {
+  max-height: max(240px, 100dvh - 560px);
+  /* Ends in the middle of a row, which shows that there is more. */
+  max-height: calc(round(down, max(240px, 100dvh - 560px), 36px) + 20px);
+  margin-top: 8px;
+  overflow: auto;
+  border-block: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  font: var(--t-14);
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  max-width: 280px;
+  height: 36px;
+  padding: 0 24px 0 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--field);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-3);
+  font-weight: 400;
+}
+tr + tr td {
+  border-top: 1px solid var(--line);
+}
+.number {
+  text-align: right;
+}
+/* Where scrollbars float, they lie over the edge of the table. */
+:is(th, td):last-child {
+  padding-right: 12px;
+}
+.check {
+  margin-top: 24px;
+  color: var(--text-3);
+  font: var(--t-13);
+}
+.check .digest {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+
+.foot {
+  padding: 24px 0;
+  color: var(--text-3);
+  font: var(--t-13);
+}
+@media screen and (max-width: 639px) {
+  .stage {
+    align-items: start;
+  }
+  /* This seal has no rays: the ring itself, not the empty band around it, ends at the page's edge. */
+  .seal {
+    margin-right: max(-24px, var(--seal) * -0.1);
+  }
+  .scroller {
+    max-height: none;
+    margin-inline: -24px;
+    padding-inline: 24px;
+  }
+}
+@media (forced-colors: active) {
+  .password input {
+    border: 1px solid;
+  }
+  .password input:focus-visible {
+    outline: 2px solid;
+  }
+}

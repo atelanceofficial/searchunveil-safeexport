@@ -1,0 +1,241 @@
+@import './common.css';
+
+@page {
+  size: A4;
+  margin: 12mm 18mm;
+}
+.words {
+  max-width: 600px;
+  padding: 32px 0 80px;
+}
+.seal {
+  position: sticky;
+  top: max(24px, 50vh - var(--seal) / 2);
+  align-self: start;
+}
+section + section {
+  margin-top: 48px;
+}
+h2 {
+  color: var(--text);
+  font: var(--t-18);
+  letter-spacing: -0.014em;
+}
+h2 + * {
+  margin-top: 8px;
+}
+section p:not(.quiet, .lead, .digest) {
+  color: var(--text-2);
+}
+.facts {
+  margin-top: 24px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  padding: 11px 0;
+}
+.facts > div + div,
+li + li {
+  border-top: 1px solid var(--line);
+}
+dt {
+  color: var(--text-3);
+}
+dd {
+  margin: 0;
+}
+.name {
+  font-weight: 560;
+}
+.digest {
+  font-size: 16px;
+}
+.hash .quiet {
+  margin-top: 12px;
+}
+.target {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  /* Room for the longest answer, so that nothing below moves. */
+  min-height: 108px;
+  margin-top: 16px;
+  padding: 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  transition: opacity var(--quick);
+}
+.target.over {
+  border-style: solid;
+  border-color: var(--text);
+}
+.target p {
+  font: var(--t-14);
+}
+.result .same {
+  color: var(--mint);
+  font-weight: 560;
+}
+.result .wrong {
+  color: var(--ember);
+}
+li {
+  padding: 11px 0;
+}
+h2 + ul {
+  margin-top: 0;
+}
+.commands div {
+  margin-top: 16px;
+}
+.commands dt {
+  font: var(--t-13);
+}
+code {
+  font: 400 14px/20px var(--mono);
+}
+@media screen and (max-width: 639px) {
+  .seal {
+    position: static;
+  }
+  .words {
+    padding: 24px 0 64px;
+  }
+  .digest {
+    font-size: 14px;
+  }
+  .target {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .target {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .hint {
+    display: none;
+  }
+}
+
+/* One sheet of A4: what the file is beside the seal, what was done beside what stays open. */
+@media print {
+  .frame {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+  .head {
+    height: auto;
+    margin-bottom: 6mm;
+  }
+  .stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto min-content 1fr;
+    gap: 6mm 8mm;
+  }
+  .words {
+    display: contents;
+  }
+  .verify {
+    display: none;
+  }
+  .seal {
+    position: static;
+    grid-area: 1 / 2;
+  }
+  .identity {
+    grid-area: 1 / 1;
+  }
+  .hash,
+  .terminal {
+    grid-column: 1 / -1;
+  }
+  .done {
+    grid-area: 3 / 1 / span 2;
+  }
+  .notes,
+  .limits {
+    grid-column: 2;
+  }
+  .done.many {
+    grid-area: 3 / 1 / auto / -1;
+  }
+  .many ul {
+    columns: 2;
+    column-gap: 8mm;
+  }
+  .many li {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .many ~ :is(.notes, .limits) {
+    grid-column: auto;
+  }
+  section + section {
+    margin-top: 0;
+  }
+  .hash,
+  .limits,
+  .terminal,
+  li {
+    break-inside: avoid;
+  }
+  h2 {
+    break-after: avoid;
+  }
+  /* Without this the browser darkens the quiet colours and turns the order of importance around. */
+  body {
+    background: none;
+    font: var(--t-14);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  html {
+    background: none;
+  }
+  .quiet {
+    max-width: none;
+    font: var(--t-12);
+  }
+  h2 {
+    font: 560 14px/20px var(--font);
+  }
+  .facts > div {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 6px 0;
+  }
+  h2 + ul {
+    margin-top: 4px;
+  }
+  li {
+    padding: 4px 0;
+  }
+  .digest {
+    max-width: none;
+    font-size: 13px;
+  }
+  .commands {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8mm;
+  }
+  .commands div {
+    margin-top: 8px;
+  }
+  code {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .target.over {
+    outline: 2px solid Highlight;
+    outline-offset: 4px;
+  }
+}

@@ -182,6 +182,15 @@ test('a mask takes the name out of a heading and leaves its other words', async 
   }
 });
 
+test('short names are people as well, whatever stands above them', async () => {
+  const listed = async (heading, values) => (await openTable({ data: [['Sıra', heading], ...values.map((value, i) => [String(i + 1), value])] })).pendingCount;
+  for (const values of [['A. Yılmaz', 'M. Demir', 'Z. Kaya'], ['A.Yılmaz', 'M.Demir', 'Z.Kaya'], ['Yılmaz A.', 'Demir M.', 'Kaya Z.'], ['ayse.yilmaz', 'mehmet.demir', 'zeynep.kaya'], ['a.yilmaz', 'm.demir', 'z.kaya'], ['Ayşe-Yılmaz', 'Mehmet-Demir', 'Zeynep-Kaya']])
+    assert.equal(await listed('Kim', values), 3, values[0]);
+  for (const values of [['K.Maraş', 'Ş.Urfa', 'G.Antep'], ['İ.Anadolu', 'D.Anadolu', 'B.Karadeniz'], ['A.1', 'B.2', 'C.3'], ['İ.K.', 'M.İ.', 'S.A.'], ['Ltd.Şti.', 'A.Ş.', 'Koll.Şti.']])
+    assert.equal(await listed('Alan', values), 0, values[0]);
+  assert.equal(await listed('Malzeme', ['P.Çelik', 'G.Demir', 'K.Altın', 'Bakır']), 0);
+});
+
 test('ordinary headings are nobody, even when their words are names as well', async () => {
   const lines = [
     'Tarih;Selin;Fiyat', 'Tarih;Selin Satış;Stok', 'Can Güvenliği;Deniz Suyu;Güven Aralığı', 'Ada No;Parsel No;Pafta', 'Son Ay;Önceki Ay;Ay Sonu;Gün Sayısı',

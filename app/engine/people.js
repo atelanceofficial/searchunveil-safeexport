@@ -232,6 +232,8 @@ const SUM_TAIL = new RegExp(`(?<=\\S)${SUM_WORDS}`, 'iu');
 export const sumTail = (text) => (/topl|ortal/i.test(text) ? (SUM_TAIL.exec(text)?.[0] ?? '') : '');
 
 const NAME_ONLY = /^\p{L}[\p{L}.'’-]*(?:,?\s+\p{L}[\p{L}.'’-]*){0,4}$/u;
+/** "A.Yılmaz", "ayse.yilmaz" and "Ayşe-Yılmaz" are two words each. */
+const JOINED = /(?<=\p{L})([.-])(?=\p{L})/gu;
 /**
  * Whether the values of a column are the names of people. With `strict`, when the heading speaks of products or places,
  * most of them must have a known surname, too.
@@ -242,16 +244,18 @@ export function areNames(values, strict = false) {
   let single = 0;
   let sure = 0;
   for (const value of new Set(values)) {
-    const text = value.trim();
+    let text = value.trim();
     if (!text) continue;
     read++;
     if (text.length > 60 || !NAME_ONLY.test(text)) continue;
+    // "P.Çelik" is steel in a column of materials.
+    if (!strict) text = text.replace(JOINED, '$1 ');
     const kindsOfAll = text.split(BREAKS).map(kindOf);
     while (kindsOfAll.length > 1 && kindsOfAll[0] & BEFORE) kindsOfAll.shift();
     if (kindsOfAll.some((kind) => kind & PLACE)) continue;
     const [first, last] = [kindsOfAll[0], kindsOfAll.at(-1)];
     const family = kindsOfAll.length > 1 && (first | last) & FAMILY;
-    const initial = family && /^\p{Lu}\.|\s\p{Lu}\.?$/u.test(text);
+    const initial = family && (/^\p{Lu}\.|\s\p{Lu}\.?$/u.test(text) || (!strict && /^\p{L}\. /u.test(text)));
     const certain = initial || (first | last) & (SURE | FOREIGN);
     if (!certain && !((first | last) & MAYBE)) continue;
     if (strict && !family) continue;

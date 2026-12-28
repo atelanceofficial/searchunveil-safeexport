@@ -1,9 +1,7 @@
-// Static assets only. No upload endpoint or repository access.
+// Shows the finished page on this computer. There is no upload address and no access to any other file.
 import { createServer } from 'node:http';
-import { studioHandler } from './scripts/serve.mjs';
+import { appHandler } from './scripts/serve.mjs';
 
 const port = Number(process.env.PORT || 3000);
 const host = process.argv.includes('--cloud') ? '0.0.0.0' : process.env.HOST || '127.0.0.1';
-createServer(await studioHandler()).listen(port, host, () =>
-  console.log('SafeExport http://' + host + ':' + port),
-);
+createServer(await appHandler()).listen(port, host, () => console.log('Nihandar http://' + host + ':' + port));

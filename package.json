@@ -1,7 +1,7 @@
 {
   "name": "searchunveil-safeexport",
-  "version": "0.1.0",
-  "description": "Dependency-free CSV formatting with formula-prefix mitigation, from SearchUnveil by Atelance.",
+  "version": "1.0.0",
+  "description": "Nihandar prepares the copy of your table that you can share. Your file never leaves your device. Includes a small CSV library.",
   "type": "module",
   "private": true,
   "license": "Apache-2.0",
@@ -12,14 +12,12 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build.mjs",
+    "start": "npm run build && node server.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
-    "start": "npm run offline && node server.mjs",
-    "offline": "npm run build && node scripts/offline.mjs",
-    "test:browser": "npm run offline && node test/browser.mjs",
-    "test:files": "npm run offline && node test/files.mjs",
-    "test:startup": "npm run offline && node test/startup.mjs",
-    "test:large": "npm run build && node --max-old-space-size=96 test/large.mjs && node --max-old-space-size=96 test/large-merge.mjs"
+    "test:browser": "npm run build && node --test --test-concurrency=2 test/browser/*.test.mjs",
+    "test:startup": "npm run build && node test/startup.mjs",
+    "test:large": "node --max-old-space-size=96 test/large.mjs && node --max-old-space-size=96 test/large-merge.mjs"
   },
   "devDependencies": {
     "@zip.js/zip.js": "2.28.0",

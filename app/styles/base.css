@@ -1,0 +1,494 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  background: var(--field);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  --edge: 40px;
+  --table: clamp(688px, 53.34vw, 1120px);
+  --row: 30px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--field);
+  color: var(--text);
+  font: var(--t-14);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+button {
+  cursor: pointer;
+  text-align: inherit;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+input,
+textarea {
+  outline: 0;
+  min-width: 0;
+}
+h1,
+h2,
+h3 {
+  font: inherit;
+}
+ul,
+ol {
+  list-style: none;
+  padding: 0;
+}
+a {
+  color: inherit;
+}
+small {
+  font: var(--t-12);
+}
+b,
+strong {
+  font-weight: 560;
+}
+kbd {
+  font: var(--t-13);
+  color: var(--text-3);
+}
+svg {
+  display: block;
+  flex: none;
+}
+.icon,
+.ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ring {
+  stroke-width: 1.7;
+}
+.icon .solid {
+  fill: currentColor;
+  stroke: none;
+}
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+::selection {
+  background: color-mix(in srgb, var(--ember-solid) 34%, transparent);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  left: 16px;
+  top: -64px;
+  z-index: 60;
+  padding: 12px 16px;
+  background: var(--raised);
+  color: var(--text);
+  border-radius: 8px;
+}
+.skip:focus-visible {
+  top: 16px;
+}
+.no-script {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--field);
+  font: var(--t-18);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Words you can press. The quiet field behind them appears when the pointer or the focus arrives. */
+.text-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  color: var(--text-2);
+  font-weight: 450;
+  white-space: nowrap;
+  transition: color var(--quick);
+}
+.text-button::before {
+  content: '';
+  position: absolute;
+  inset: 0 -10px;
+  border-radius: 8px;
+  background: var(--hover);
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--quick),
+    transform var(--calm) var(--ease);
+}
+.text-button > * {
+  position: relative;
+}
+.text-button .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+  transition: color var(--quick);
+}
+.text-button.strong {
+  color: var(--text);
+  font-weight: 520;
+}
+.text-button.strong .icon {
+  color: inherit;
+}
+/* Where the focus is drawn in another way, its outline is transparent and not gone: a contrast theme still paints it. */
+.text-button:focus-visible {
+  outline: 2px solid transparent;
+}
+.text-button:focus-visible::before {
+  opacity: 1;
+  transform: none;
+  box-shadow: 0 0 0 2px var(--text);
+}
+.text-button[aria-expanded='true'],
+.text-button[aria-pressed='true'] {
+  color: var(--text);
+}
+.text-button:active::before {
+  transform: scale(0.98);
+}
+.text-button:disabled {
+  opacity: 0.45;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--text-2);
+  border-radius: 10px;
+  transition:
+    color var(--quick),
+    background-color var(--quick);
+}
+.icon-button:disabled,
+.icon-button[aria-disabled='true'] {
+  color: var(--text-3);
+  opacity: 0.45;
+  cursor: default;
+}
+.icon-button:focus-visible {
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+@media (hover: hover) {
+  .text-button:not(:disabled):hover {
+    color: var(--text);
+  }
+  .text-button:not(:disabled):hover::before {
+    opacity: 1;
+    transform: none;
+  }
+  .text-button:not(:disabled):hover .icon {
+    color: inherit;
+  }
+  .icon-button:not(:disabled, [aria-disabled='true']):hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+}
+
+/* The one solid thing on the page: it takes the file out. */
+.solid-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  min-width: 148px;
+  padding: 0 28px;
+  border-radius: 24px;
+  background: var(--ember-solid);
+  color: var(--on-ember);
+  font: var(--t-16);
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition:
+    filter var(--quick),
+    transform var(--quick) var(--ease),
+    opacity var(--quick);
+}
+.solid-button:active {
+  transform: scale(0.98);
+}
+.solid-button:focus-visible {
+  border-radius: 27px;
+}
+.solid-button:disabled {
+  opacity: 0.4;
+}
+.line-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text);
+  font-weight: 520;
+  white-space: nowrap;
+  transition:
+    background-color var(--quick),
+    transform var(--quick) var(--ease);
+}
+.line-button:active {
+  transform: scale(0.98);
+}
+.line-button:focus-visible {
+  border-radius: 23px;
+}
+.line-button:disabled {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .solid-button:not(:disabled):hover {
+    filter: brightness(1.07);
+  }
+  .line-button:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+
+/* Words where one is chosen. */
+.choice {
+  display: flex;
+  gap: 20px;
+}
+.choice button {
+  position: relative;
+  height: 32px;
+  color: var(--text-3);
+  white-space: nowrap;
+  transition: color var(--quick);
+}
+.choice button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--calm) var(--ease);
+}
+.choice button[aria-checked='true'] {
+  color: var(--text);
+  font-weight: 560;
+}
+.choice button[aria-checked='true']::after {
+  transform: none;
+}
+@media (hover: hover) {
+  .choice button:hover {
+    color: var(--text);
+  }
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--text-3);
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    box-shadow var(--quick);
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-3);
+  transition:
+    transform var(--calm) var(--ease),
+    background-color var(--quick);
+}
+.switch:checked {
+  background: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.switch:checked::before {
+  transform: translateX(16px);
+  background: var(--field);
+}
+.switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.switch:focus-visible {
+  border-radius: 12px;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 44px;
+  padding: 8px 0;
+}
+.switch-text {
+  cursor: pointer;
+}
+.switch-text small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-3);
+  font: var(--t-13);
+}
+
+.field {
+  display: block;
+}
+.field > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-3);
+  font: var(--t-13);
+}
+.field input,
+.field textarea,
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: box-shadow var(--quick);
+}
+.field textarea {
+  display: block;
+  height: auto;
+  padding: 12px 14px;
+  resize: vertical;
+}
+.field input:focus-visible,
+.field textarea:focus-visible,
+.input:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--text);
+  border-radius: 10px;
+}
+.field input::placeholder,
+.field textarea::placeholder,
+.input::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+.select {
+  position: relative;
+  display: block;
+}
+.select select {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 14px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: transparent;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.select select:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.select select:disabled {
+  opacity: 0.5;
+}
+.select option,
+.select optgroup {
+  background: var(--raised);
+  color: var(--text);
+}
+.select .icon {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  margin-top: -10px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.select.quiet select {
+  field-sizing: content;
+  height: 32px;
+  padding: 0 24px 0 0;
+  box-shadow: none;
+  border-radius: 6px;
+}
+.select.quiet .icon {
+  right: 0;
+  width: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

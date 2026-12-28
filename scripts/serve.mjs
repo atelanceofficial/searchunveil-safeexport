@@ -1,49 +1,45 @@
+// Serves the one finished page. Everything a visitor opens stays in the visitor's browser.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
-const read = (file) => readFile(new URL('../dist/' + file, import.meta.url));
-const readerFile = /^(excel|pdf|documents|json)-[a-f0-9]{20}\.js$/;
+const FILE = 'Nihandar.html';
 
-export async function studioHandler() {
-  const [html, portable, manifest] = await Promise.all([
-    read('index.html'),
-    read('SafeExport.html'),
-    read('readers.json'),
+export const appHandler = async () => documentHandler(await readFile(new URL('../dist/' + FILE, import.meta.url)));
+
+/** `/` opens the page, `/Nihandar.html` saves it for offline use. Nothing else exists. */
+export function documentHandler(html) {
+  const open = representation(html);
+  const save = representation(html, { 'Content-Disposition': `attachment; filename="${FILE}"` });
+  const routes = new Map([
+    ['/', open],
+    ['/index.html', open],
+    ['/' + FILE, save],
   ]);
-  const readers = new Map();
-  for (const path of Object.values(JSON.parse(manifest))) {
-    if (!readerFile.test(path)) throw new Error('Invalid reader path');
-    const contents = await read(path);
-    const id = createHash('sha256').update(contents).digest('hex').slice(0, 20);
-    if (!path.endsWith('-' + id + '.js') || !html.includes(path)) throw new Error('Inconsistent build');
-    readers.set(path, contents);
-  }
-  return documentHandler(html, portable, readers);
+  return (req, res) => {
+    const handler = routes.get(req.url.split('?')[0]);
+    if (!handler) return res.writeHead(404).end();
+    if (!['HEAD', 'GET'].includes(req.method)) return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    handler(req, res);
+  };
 }
 
-function representation(bytes, kind) {
-  const worker = kind === 'worker';
-  const policy = worker
-    ? "default-src 'none'"
-    : bytes.toString('utf8', 0, 2048).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
-  if (!policy) throw new Error('Missing SafeExport document policy. Rebuild with npm run offline.');
+function representation(bytes, more = {}) {
+  const policy = bytes.toString('utf8', 0, 2048).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  if (!policy) throw new Error('The page has no security policy. Build it again with npm run build.');
   const tag = 'W/"' + createHash('sha256').update(bytes).digest('hex') + '"';
   const headers = {
-    'Content-Type': (worker ? 'text/javascript' : 'text/html') + '; charset=utf-8',
+    'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': policy,
-    'Cache-Control': worker
-      ? 'private, max-age=31536000, immutable'
-      : 'private, max-age=120, stale-while-revalidate=86400',
+    'Cache-Control': 'private, max-age=120, stale-while-revalidate=86400',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'Cross-Origin-Resource-Policy': 'same-origin',
     ETag: tag,
     Vary: 'Accept-Encoding',
+    ...more,
   };
-  if (kind === 'portable') headers['Content-Disposition'] = 'attachment; filename="SafeExport.html"';
-  // Only application code is cached here. Optional readers are compressed
-  // at most once and do not slow down the first page request or server wake.
+  // Each encoding is made once, on the first request that asks for it.
   const variants = { identity: bytes };
   return (req, res) => {
     const accept = encoding(req.headers['accept-encoding']);
@@ -60,22 +56,6 @@ function representation(bytes, kind) {
         : gzipSync(bytes, { level: 9 }));
     res.writeHead(200, { ...headers, 'Content-Length': data.length });
     res.end(req.method === 'HEAD' ? undefined : data);
-  };
-}
-
-export function documentHandler(html, portable = html, readers = new Map()) {
-  const home = representation(html, 'home');
-  const routes = new Map([
-    ['/', home],
-    ['/index.html', home],
-    ['/SafeExport.html', representation(portable, 'portable')],
-  ]);
-  for (const [path, data] of readers) routes.set('/' + path, representation(data, 'worker'));
-  return (req, res) => {
-    const handler = routes.get(req.url.split('?')[0]);
-    if (!handler) return res.writeHead(404).end();
-    if (!['HEAD', 'GET'].includes(req.method)) return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    handler(req, res);
   };
 }
 

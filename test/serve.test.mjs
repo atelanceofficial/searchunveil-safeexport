@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { documentHandler } from '../scripts/serve.mjs';
 
-const policy = "default-src 'none'; worker-src 'self' blob:";
-const html = Buffer.from('<meta http-equiv="Content-Security-Policy" content="' + policy + '">Studio');
-const portable = Buffer.from(html.toString().replace("'self' ", '') + ' offline');
-const reader = Buffer.from('/* reader */');
-const serve = documentHandler(html, portable, new Map([['pdf-a.js', reader]]));
+const policy = "default-src 'none'; worker-src blob:";
+const html = Buffer.from('<meta http-equiv="Content-Security-Policy" content="' + policy + '">Nihandar');
+const serve = documentHandler(html);
 function request(url, headers = {}, method = 'GET') {
   const result = {
     headers: {},
@@ -27,13 +25,13 @@ function request(url, headers = {}, method = 'GET') {
   return result;
 }
 
-test('serves only known output files, with GET and HEAD', () => {
+test('serves nothing but the page, with GET and HEAD', () => {
   for (const url of [
     '/package.json',
     '/index.html/../test',
-    '/studio/app.js',
-    '/xml.js',
-    '/readers.json',
+    '/app/index.html',
+    '/dist/Nihandar.html',
+    '/format.js',
     '/.git/config',
     '//',
     '/../.env',
@@ -83,7 +81,7 @@ test('negotiates a compressed representation, preserves the body and honors excl
     assert.equal(request('/', { 'accept-encoding': accept }).code, 406);
 });
 
-test('cache validators work for compressed and uncompressed variants, never between files', () => {
+test('cache validators work for compressed and uncompressed variants; the offline copy arrives as a file', () => {
   const tag = request('/').headers.ETag;
   for (const value of [tag, '*', '"old", ' + tag.slice(2)]) {
     const r = request('/', { 'if-none-match': value, 'accept-encoding': 'gzip' });
@@ -91,15 +89,10 @@ test('cache validators work for compressed and uncompressed variants, never betw
     assert.equal(r.headers.ETag, tag);
     assert.equal(r.body, undefined);
   }
-  const offline = request('/SafeExport.html', { 'if-none-match': tag });
+  assert.equal(request('/').headers['Content-Disposition'], undefined);
+  const offline = request('/Nihandar.html');
   assert.equal(offline.code, 200);
-  assert.deepEqual(offline.body, portable);
-  assert.doesNotMatch(offline.headers['Content-Security-Policy'], /'self'/);
-  assert.match(offline.headers['Content-Disposition'], /^attachment; filename="SafeExport.html"$/);
-  const worker = request('/pdf-a.js', { 'if-none-match': tag });
-  assert.equal(worker.code, 200);
-  assert.match(worker.headers['Content-Type'], /javascript/);
-  assert.equal(worker.headers['Content-Security-Policy'], "default-src 'none'");
-  assert.match(worker.headers['Cache-Control'], /immutable/);
-  assert.deepEqual(worker.body, reader);
+  assert.deepEqual(offline.body, html);
+  assert.equal(offline.headers['Content-Security-Policy'], policy);
+  assert.equal(offline.headers['Content-Disposition'], 'attachment; filename="Nihandar.html"');
 });

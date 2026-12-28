@@ -1,0 +1,452 @@
+#body {
+  position: absolute;
+  left: calc(var(--edge) + var(--table) - 64px);
+  top: 0;
+  width: calc(100% - var(--edge) - var(--table) + 64px);
+  height: calc(100% - 96px);
+  display: block;
+}
+#threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+#threads path {
+  fill: none;
+  stroke-width: 1;
+  transition: opacity 240ms;
+}
+.stop-ember {
+  stop-color: var(--ember);
+}
+.stop-text {
+  stop-color: var(--text);
+}
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 80px;
+  z-index: 3;
+  pointer-events: none;
+}
+.top > * {
+  position: absolute;
+  top: 24px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+.top .brand {
+  left: var(--edge);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+}
+.brand svg {
+  display: block;
+  overflow: visible;
+  fill: currentColor;
+}
+.brand i {
+  font: normal 400 12px/12px var(--font);
+  color: var(--text-3);
+}
+/* The word shows the state. While personal data is open the dot of the İ burns above its letter; once everything is
+   hidden it falls into the D and rests there. */
+/* Across at an even pace, down like something that falls. */
+.brand-way {
+  transition: transform 440ms cubic-bezier(0.4, 0.1, 0.6, 0.95);
+}
+.brand-dot {
+  transition: transform 440ms cubic-bezier(0.75, 0, 0.95, 0.45), fill 120ms linear 320ms;
+}
+.burning .brand-way {
+  transform: translateX(-66.75px);
+}
+.burning .brand-dot {
+  fill: var(--ember-solid);
+  transform: translateY(-11.5px);
+  transition: transform 440ms cubic-bezier(0.05, 0.55, 0.25, 1), fill 120ms linear;
+}
+.top-files {
+  right: calc(100% - var(--edge) - var(--table));
+  gap: 28px;
+}
+.top-end {
+  right: 32px;
+  gap: 28px;
+}
+.top-end .icon-button {
+  margin-left: -12px;
+}
+.privacy .ring {
+  width: 11px;
+  height: 11px;
+  color: var(--mint);
+}
+
+#main {
+  position: absolute;
+  left: var(--edge);
+  top: 96px;
+  bottom: 96px;
+  width: var(--table);
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+}
+
+.under-command {
+  flex: none;
+  transition: opacity var(--quick);
+}
+.identity {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin-top: 8px;
+}
+#file-name {
+  min-width: 80px;
+  font: var(--t-18);
+  letter-spacing: -0.014em;
+  white-space: nowrap;
+}
+#file-name button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 32px;
+}
+#file-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#file-name .icon {
+  margin-top: 2px;
+  color: var(--text-3);
+  transition: color var(--quick);
+}
+@media (hover: hover) {
+  #file-name button:hover .icon {
+    color: var(--text);
+  }
+}
+#file-facts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+#file-facts span {
+  display: flex;
+  align-items: center;
+}
+.dot {
+  width: 2px;
+  height: 2px;
+  margin: 1px 6px 0;
+  border-radius: 1px;
+  background: currentColor;
+}
+#view-choice {
+  margin-left: auto;
+  padding-left: 24px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 32px;
+  margin: 4px 0 14px;
+}
+.tools .text-button em {
+  font-style: normal;
+  font-weight: 560;
+  color: var(--ember);
+}
+.tools .text-button small {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.tools :is(.short, .brief) {
+  display: none;
+}
+
+/* Searching takes the place of the tools: one long field, then what to do with what was found. */
+.find {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  margin-right: 4px;
+}
+.find:not(.on) > :not(#find-open, #expand),
+.find.on > :is(#find-open, #expand),
+.tools.finding > .text-button {
+  display: none;
+}
+.find.on {
+  flex: 1;
+  gap: 4px;
+  margin-right: 12px;
+  box-shadow: 0 1px var(--line-strong);
+  transition: box-shadow var(--quick);
+}
+.find.on:has(#find-input:focus) {
+  box-shadow: 0 1px var(--text);
+}
+.find-icon {
+  color: var(--text-3);
+  margin-right: 6px;
+}
+#find-input {
+  flex: 1;
+  height: 32px;
+}
+#find-input:focus-visible {
+  outline: 2px solid transparent;
+}
+#find-input::-webkit-search-cancel-button {
+  display: none;
+}
+#find-input::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+.find-count {
+  margin: 0 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.find .text-button {
+  margin-right: 12px;
+}
+
+/* Stands on its lower edge: a longer sentence grows upwards, into the picture, and nothing below it moves. */
+.status {
+  position: absolute;
+  left: calc(var(--edge) + var(--table) + 40px);
+  right: 40px;
+  bottom: 112px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  pointer-events: none;
+  transition: opacity var(--quick);
+}
+.status > * {
+  pointer-events: auto;
+}
+/* A long count takes room from the history, never the other way round. */
+.status-text {
+  flex: 0 1 auto;
+  max-width: calc(100% - 172px);
+}
+.status-text :is(h2, p) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.status-text h2 {
+  font: var(--t-22);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+.status-text p {
+  min-height: 20px;
+  margin-top: 4px;
+  color: var(--text-2);
+}
+.status-acts {
+  display: flex;
+  gap: 20px;
+  height: 20px;
+  margin-top: 8px;
+}
+.status-acts .link {
+  white-space: nowrap;
+}
+.link {
+  color: var(--text);
+  font-weight: 520;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--line-strong);
+  transition: text-decoration-color var(--quick);
+}
+.link.warm {
+  color: var(--ember);
+  text-decoration-color: color-mix(in srgb, var(--ember) 45%, transparent);
+}
+@media (hover: hover) {
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+.history {
+  flex: 0 1 264px;
+  min-width: 148px;
+  height: 80px;
+}
+.history-line {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin-right: -8px;
+}
+.history-line .icon-button {
+  width: 32px;
+  height: 32px;
+}
+.history-line .icon-button:first-of-type {
+  margin-left: 10px;
+}
+.track {
+  position: relative;
+  flex: 1;
+  height: 28px;
+}
+.track input {
+  appearance: none;
+  position: absolute;
+  inset: 0 -6px;
+  width: calc(100% + 12px);
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.track-line {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 14px;
+  height: 1px;
+  background: var(--line-strong);
+}
+.track-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  transform: scaleX(var(--at, 0));
+  transform-origin: 0 50%;
+  transition: transform var(--calm) var(--ease);
+}
+.track-line i {
+  position: absolute;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.track-line i.later {
+  background: var(--field);
+  box-shadow: 0 0 0 1px var(--text-3);
+}
+.track-line i.here {
+  top: -5px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1.75px var(--text);
+}
+.track input:focus-visible + .track-line i.here {
+  background: var(--text);
+}
+.history > button {
+  display: block;
+  max-width: 100%;
+  margin-top: 4px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history > button span {
+  color: var(--text-3);
+  margin-right: 8px;
+}
+
+/* Without a file there is one thing to say and one thing to press. */
+.empty :is(#view-choice, #find) {
+  display: none;
+}
+.empty :is(#audit, #columns, #recipes) {
+  opacity: 0.45;
+}
+.empty .export-parts {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.expanded #main {
+  width: calc(100% - 2 * var(--edge));
+}
+.expanded .command {
+  width: calc(100% - 232px);
+}
+.expanded .status,
+.expanded #threads {
+  display: none;
+}
+
+/* A panel brings its own summary; of the status only the way back stays in reach. */
+@media (min-width: 1240px) and (min-height: 600px) {
+  .paneled .status {
+    top: auto;
+    bottom: 104px;
+    height: 48px;
+    align-items: center;
+    justify-content: flex-end;
+    padding-top: 8px;
+    z-index: 6;
+  }
+  .paneled .history {
+    flex: none;
+    min-width: 0;
+    height: auto;
+  }
+  /* A question above the output strip would cut the state in half, and says itself what it is about. */
+  body:has(.popover.above:not(.menu, [inert])) .status {
+    opacity: 0;
+  }
+  body:has(.popover.above:not(.menu, [inert])) .status > * {
+    pointer-events: none;
+  }
+  .paneled :is(.status-text, .track, #history),
+  .paneled[data-panel='row'] .status {
+    display: none;
+  }
+}
+
+@media (max-width: 1399px) {
+  .history {
+    flex-basis: 192px;
+  }
+}
+@media (max-height: 759px) and (min-width: 1240px) {
+  .status {
+    bottom: 104px;
+  }
+}

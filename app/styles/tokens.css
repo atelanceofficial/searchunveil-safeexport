@@ -1,0 +1,58 @@
+/* One unit of 8px, one type scale, one warm colour that always means "still open" or "take it with you". */
+:root {
+  --field: #07090b;
+  --raised: #0d1113;
+  --text: #f0f3f4;
+  --text-2: #a8b1b6;
+  --text-3: #7f898e;
+  --line: rgba(190, 212, 224, 0.115);
+  --line-strong: rgba(190, 212, 224, 0.3);
+  --hover: rgba(190, 212, 224, 0.07);
+  --ember: #ff7f45;
+  --ember-solid: #ff7739;
+  --on-ember: #180803;
+  --mint: #68d6a9;
+  --shade: rgba(3, 4, 5, 0.62);
+  --lift: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --lift-up: 0 -16px 48px rgba(0, 0, 0, 0.35);
+  --muhur-ink: #dfe7ea;
+  --muhur-mint: #68d6a9;
+  --muhur-core: #000;
+  color-scheme: dark;
+
+  --font: 'Atelance Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --t-12: 400 12px/16px var(--font);
+  --t-13: 400 13px/18px var(--font);
+  --t-14: 400 14px/20px var(--font);
+  --t-16: 400 16px/24px var(--font);
+  --t-18: 560 18px/24px var(--font);
+  --t-22: 460 22px/28px var(--font);
+  --t-28: 420 28px/36px var(--font);
+  --t-36: 380 36px/48px var(--font);
+
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --quick: 160ms;
+  --calm: 280ms;
+}
+[data-theme='light'] {
+  --field: #f8fafb;
+  --raised: #ffffff;
+  --text: #0f171b;
+  --text-2: #48545b;
+  --text-3: #667279;
+  --line: rgba(18, 40, 54, 0.13);
+  --line-strong: rgba(18, 40, 54, 0.34);
+  --hover: rgba(18, 40, 54, 0.06);
+  --ember: #bf3a06;
+  --ember-solid: #ff591e;
+  --on-ember: #1a0701;
+  --mint: #0c6b4e;
+  --shade: rgba(226, 233, 237, 0.72);
+  --lift: 0 24px 64px rgba(24, 44, 56, 0.16), 0 2px 8px rgba(24, 44, 56, 0.08);
+  --lift-up: 0 -16px 48px rgba(24, 44, 56, 0.14);
+  --muhur-ink: #16222a;
+  --muhur-mint: #0c6b4e;
+  --muhur-core: #e4eaed;
+  color-scheme: light;
+}

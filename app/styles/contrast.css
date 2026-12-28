@@ -1,0 +1,114 @@
+/* A contrast theme takes shadows and tints away. What they said is said with lines and the colours of the system. */
+@media (forced-colors: active) {
+  #body,
+  #threads {
+    display: none;
+  }
+  .command-line::after,
+  .find.on {
+    border-bottom: 1px solid;
+  }
+  .solid-button,
+  .line-button,
+  .input,
+  .field input,
+  .field textarea,
+  .select:not(.quiet) select,
+  .popover,
+  .modal,
+  .toast,
+  .tip {
+    border: 1px solid;
+  }
+  .export-name {
+    border-bottom: 1px solid;
+  }
+  .switch,
+  .mark i {
+    border: 1px solid ButtonText;
+  }
+  .switch,
+  .switch::before,
+  .mark i,
+  .mark i::before,
+  .more.chosen::after,
+  .choice button[aria-checked='true']::after,
+  #download .spin,
+  .track-line,
+  .track-line::before,
+  .track-line i {
+    forced-color-adjust: none;
+  }
+  .switch::before {
+    background: ButtonText;
+    left: 4px;
+    top: 4px;
+  }
+  .mark i::before {
+    background: ButtonText;
+    left: 3px;
+    top: 3px;
+  }
+  .switch:checked,
+  .mark[aria-checked='true'] i,
+  .more.chosen::after,
+  .choice button[aria-checked='true']::after {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .switch:checked::before,
+  .mark[aria-checked='true'] i::before {
+    background: HighlightText;
+  }
+  #download .spin {
+    border-color: ButtonText;
+    border-right-color: transparent;
+  }
+  .command-option[aria-selected='true'] .what {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .track-line,
+  .track-line::before,
+  .track-line i,
+  .track-line i.later {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .track-line i.here {
+    background: Highlight;
+  }
+  .cell.active {
+    outline-color: Highlight;
+  }
+  .cell.ranged {
+    forced-color-adjust: none;
+    background: Highlight !important;
+  }
+  .cell.ranged :is(.value, .tag, .mask) {
+    color: HighlightText !important;
+  }
+  .grid:focus-visible,
+  .head-button:focus-visible,
+  .editor:focus-visible {
+    outline-color: Highlight;
+  }
+  .head-cell.opened .head-button {
+    outline: 2px solid ButtonText;
+  }
+  .editor-box {
+    border: 1px solid CanvasText;
+  }
+  .grid.list .grid-row.current {
+    border-bottom: 2px solid Highlight;
+  }
+  .cell .bar,
+  .rail-thumb {
+    background: CanvasText;
+  }
+}
+@media (forced-colors: active) and (max-width: 1239px), (forced-colors: active) and (max-height: 599px) {
+  .panel {
+    border: 1px solid;
+  }
+}

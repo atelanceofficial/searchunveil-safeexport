@@ -1,0 +1,177 @@
+.command {
+  position: relative;
+  flex: none;
+  height: 88px;
+}
+.command-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+#command-input {
+  flex: 1;
+  height: 48px;
+  font: var(--t-36);
+  letter-spacing: -0.026em;
+  caret-color: var(--ember);
+}
+#command-input:focus-visible {
+  outline: 2px solid transparent;
+}
+#command-input::placeholder {
+  color: var(--text-2);
+  opacity: 1;
+}
+.command-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 420ms var(--ease);
+}
+.command-line:focus-within::after,
+.commanding .command-line::after {
+  transform: none;
+}
+.command-line kbd {
+  transition: opacity var(--quick);
+}
+.command-line:focus-within kbd,
+.commanding .command-line kbd {
+  opacity: 0;
+}
+/* A resting cursor says that this headline can be written into. */
+.command-line::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 7px;
+  width: 2px;
+  height: 34px;
+  background: var(--ember);
+  animation: blink 1.3s steps(1) infinite;
+}
+.command-line:focus-within::before,
+.commanding .command-line::before {
+  visibility: hidden;
+}
+@keyframes blink {
+  55% {
+    opacity: 0;
+  }
+}
+.command-hints {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 32px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.command-hints .text-button {
+  flex: none;
+  color: var(--text-2);
+}
+.command-hints .text-button em {
+  font-style: normal;
+  color: var(--text-3);
+}
+.command-hints .text-button.advice {
+  color: var(--text);
+}
+.command-hints .text-button::before {
+  inset: 2px -8px;
+}
+
+/* While a command is being written, its readings take the place of the file name and the tools. */
+.commanding .command-hints {
+  visibility: hidden;
+}
+.commanding .under-command {
+  opacity: 0;
+  visibility: hidden;
+}
+.command-list,
+.command-none {
+  position: absolute;
+  left: -12px;
+  right: 0;
+  top: 54px;
+  z-index: 4;
+  padding-bottom: 12px;
+  background: var(--field);
+  /* The table fades out under the last line; nothing falls on the picture beside it. */
+  box-shadow: 0 14px 14px var(--field);
+  clip-path: inset(0 0 -40px);
+}
+/* What a command does and what comes of it are both read in full before it is applied: side by side, or one below the
+   other when that takes more than a line. */
+.command-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 24px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 12px;
+  line-height: 20px;
+  border-radius: 8px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.command-option .words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 24px;
+}
+.command-option :is(.what, .outcome) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.command-option .outcome {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.command-option .press {
+  width: 116px;
+  text-align: right;
+  visibility: hidden;
+  white-space: nowrap;
+  color: var(--ember);
+  font-weight: 560;
+}
+.command-option .press kbd {
+  margin-left: 8px;
+  color: inherit;
+  font: var(--t-13);
+}
+.command-option[aria-selected='true'] {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 520;
+}
+.command-option[aria-selected='true'] .outcome {
+  color: var(--text);
+  font-weight: 400;
+}
+.command-option[aria-selected='true'] .press {
+  visibility: visible;
+}
+.command-option[aria-disabled='true'] .press {
+  visibility: hidden;
+}
+.command-none {
+  padding: 6px 12px 12px;
+  color: var(--text-2);
+}
+.command-none button {
+  margin-left: 12px;
+}
